@@ -4,8 +4,6 @@ import { ensureEmploymentProfile } from "@/lib/employment-profile";
 import { accruedVacationDays } from "@/lib/vacation-calc";
 import { ProfileForm } from "./profile-form";
 
-export const dynamic = "force-dynamic";
-
 export default async function CalendarPage() {
   const user = await currentUser();
   if (!user) redirect("/login");
