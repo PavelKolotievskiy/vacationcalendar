@@ -141,6 +141,50 @@ export function VacationGrid({
     return () => window.removeEventListener("mouseup", finish);
   }, [drag, periods, grid, warningsFor, applyPeriods]);
 
+  function downloadJpeg() {
+    const cell = 28;
+    const gap = 4;
+    const labelHeight = 22;
+    const width = 7 * (cell + gap) + gap;
+    const monthHeight = 6 * (cell + gap) + labelHeight + gap;
+    const canvas = document.createElement("canvas");
+    canvas.width = width * 3 + gap * 4;
+    canvas.height = monthHeight * 2 + gap * 3;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    grid.months.forEach((month, index) => {
+      const column = index % 3;
+      const row = Math.floor(index / 3);
+      const left = gap + column * (width + gap);
+      const top = gap + row * (monthHeight + gap);
+
+      context.fillStyle = "#111111";
+      context.font = "14px sans-serif";
+      context.fillText(`${month.month} (рабочих ${month.workingDays})`, left, top + 14);
+
+      month.days.forEach((day, dayIndex) => {
+        const x = left + (dayIndex % 7) * (cell + gap);
+        const y = top + labelHeight + Math.floor(dayIndex / 7) * (cell + gap);
+        const period = periodAt(day.date);
+        context.fillStyle = period ? "#bfdbfe" : day.kind === "holiday" ? "#fee2e2" : day.kind === "weekend" ? "#f3f4f6" : "#ffffff";
+        context.fillRect(x, y, cell, cell);
+        context.strokeStyle = "#d4d4d4";
+        context.strokeRect(x, y, cell, cell);
+        context.fillStyle = "#111111";
+        context.fillText(String(day.dayOfMonth), x + 4, y + 18);
+      });
+    });
+
+    const link = document.createElement("a");
+    link.href = canvas.toDataURL("image/jpeg", 0.9);
+    link.download = `vacations-${grid.year}.jpg`;
+    link.click();
+  }
+
   if (!grid) return null;
 
   const salaryValue = Number(salary);
@@ -330,6 +374,18 @@ export function VacationGrid({
           </p>
         ) : null}
       </section>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <a className="border px-3 py-1" href="/api/export/list" download>
+          Скачать список дней
+        </a>
+        <a className="border px-3 py-1" href="/api/export/csv" download>
+          Скачать CSV
+        </a>
+        <button type="button" className="border px-3 py-1" onClick={downloadJpeg}>
+          Скачать JPEG
+        </button>
+      </div>
 
       <p className="mt-3 text-sm text-neutral-600">
         Перетащи по дням, чтобы отметить отпуск. Клик по отмеченному удаляет его, тяга за синюю грань меняет границу.

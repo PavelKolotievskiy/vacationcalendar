@@ -6,7 +6,7 @@ export type GridDay = { date: string; dayOfMonth: number; kind: DayKind };
 
 export type GridMonth = { month: string; workingDays: number; days: GridDay[] };
 
-export type YearGrid = { year: number; months: GridMonth[] };
+export type YearGrid = { year: number; holidays: string[]; additionalDaysOff: string[]; months: GridMonth[] };
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -42,5 +42,5 @@ export function buildYearGrid(calendar: ProductionCalendar): YearGrid {
     months.push({ month: key, workingDays: calendar.workingDaysPerMonth[key], days });
   }
 
-  return { year: calendar.year, months };
+  return { year: calendar.year, holidays: [...holidays], additionalDaysOff: [...transferred], months };
 }
