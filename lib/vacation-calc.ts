@@ -1,6 +1,7 @@
-import { MissingProductionCalendarError, type ProductionCalendar } from "./production-calendar";
 
-export type CalendarLookup = (year: number) => ProductionCalendar;
+export type CalendarLike = { year: number; holidays: string[] };
+
+export type CalendarLookup = (year: number) => CalendarLike;
 
 export type DateRange = { start: string; end: string };
 
@@ -42,13 +43,6 @@ export function countVacationDays(range: DateRange, calendars: CalendarLookup) {
   const days = eachDay(range);
   const years = [...new Set(days.map((date) => date.getUTCFullYear()))];
   const holidays = holidaySet(calendars, years);
-  for (const year of years) {
-    try {
-      calendars(year);
-    } catch (error) {
-      throw error instanceof MissingProductionCalendarError ? error : error;
-    }
-  }
   const holidaysInside = days.map(isoDay).filter((date) => holidays.has(date));
   return {
     selectedDays: days.length,
