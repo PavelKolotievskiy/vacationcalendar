@@ -147,7 +147,7 @@ export function VacationGrid({
     const days = grid.months
       .flatMap((month) => month.days)
       .filter((day) => day.date >= first && day.date <= last);
-    const holidays = days.filter((day) => lookupCalendar(day.date.slice(0, 4)).holidays.includes(day.date));
+    const holidays = days.filter((day) => lookupCalendar(Number(day.date.slice(0, 4))).holidays.includes(day.date));
     if (holidays.length === 0) return "";
     return `из ${days.length} выделенных дней ${days.length - holidays.length} оплачиваются: ${holidays.join(", ")} праздничные`;
   })();
