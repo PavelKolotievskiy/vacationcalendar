@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import type { YearGrid } from "@/lib/year-grid";
 import { yearVacationStats } from "@/lib/vacation-stats";
+import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
 
 type Period = { id: string; start: string; end: string };
 
 export type CalendarSource = { year: number; holidays: string[]; additionalDaysOff: string[] };
 
+type Profile = { employmentStart: string; mainVacationDays: number; asOf: string };
 
 type Drag = { start: string; end: string; periodId?: string; edge?: "start" | "end"; moved: boolean };
 
@@ -18,13 +20,24 @@ const kindClass: Record<string, string> = {
   transferredDayOff: "border-amber-300 bg-amber-50 text-amber-700",
 };
 
-export function VacationGrid({ grids, initialPeriods, calendars }: { grids: YearGrid[]; initialPeriods: Period[]; calendars: CalendarSource[] }) {
+export function VacationGrid({
+  grids,
+  calendars,
+  initialPeriods,
+  initialWarnings,
+  profile,
+}: {
+  grids: YearGrid[];
+  calendars: CalendarSource[];
+  initialPeriods: Period[];
+  initialWarnings: VacationWarning[];
+  profile: Profile;
+}) {
   const [year, setYear] = useState(grids[0]?.year ?? 0);
   const [periods, setPeriods] = useState<Period[]>(initialPeriods);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [error, setError] = useState("");
-
-  const grid = grids.find((candidate) => candidate.year === year) ?? grids[0];
+  const [warnings, setWarnings] = useState<VacationWarning[]>(initialWarnings);
 
   useEffect(() => {
     fetch("/api/periods")
@@ -32,59 +45,102 @@ export function VacationGrid({ grids, initialPeriods, calendars }: { grids: Year
       .then((data) => setPeriods(Array.isArray(data) ? data : []));
   }, []);
 
-  async function commit(drag: Drag) {
-    if (drag.periodId && !drag.edge && !drag.moved) {
-      const response = await fetch(`/api/periods/${drag.periodId}`, { method: "DELETE" });
-      if (response.ok) setPeriods((current) => current.filter((period) => period.id !== drag.periodId));
-      return;
-    }
-    const ordered = drag.start <= drag.end ? { start: drag.start, end: drag.end } : { start: drag.end, end: drag.start };
-    const response = drag.periodId
-      ? await fetch(`/api/periods/${drag.periodId}`, {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(ordered),
-        })
-      : await fetch("/api/periods", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(ordered),
-        });
-    const body = (await response.json()) as Period | { error?: string };
-    if (!response.ok) {
-      setError("error" in body ? body.error ?? "" : "Не удалось сохранить");
-      return;
-    }
-    setError("");
-    setPeriods((current) => (drag.periodId ? current.map((p) => (p.id === drag.periodId ? body : p)) : [...current, body]));
+  const grid = grids.find((candidate) => candidate.year === year) ?? grids[0];
+
+  function lookupCalendar(candidateYear: number) {
+    const calendar = calendars.find((candidate) => candidate.year === candidateYear);
+    if (!calendar) throw new Error(`Нет данных календаря на ${candidateYear} год`);
+    return calendar;
   }
 
-  async function commit(drag: Drag) {
-    if (drag.periodId && !drag.edge && !drag.moved) {
-      const response = await fetch(`/api/periods/${drag.periodId}`, { method: "DELETE" });
-      if (response.ok) setPeriods((current) => current.filter((period) => period.id !== drag.periodId));
-      return;
-    }
-    const ordered = drag.start <= drag.end ? { start: drag.start, end: drag.end } : { start: drag.end, end: drag.start };
-    const response = drag.periodId
-      ? await fetch(`/api/periods/${drag.periodId}`, {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(ordered),
-        })
-      : await fetch("/api/periods", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(ordered),
-        });
-    const body = (await response.json()) as Period | { error?: string };
-    if (!response.ok) {
-      setError("error" in body ? body.error ?? "" : "Не удалось сохранить");
-      return;
-    }
-    setError("");
-    setPeriods((current) => (drag.periodId ? current.map((p) => (p.id === drag.periodId ? body : p)) : [...current, body]));
+  function warningsFor(nextPeriods: Period[], activeYear: number) {
+    const inYear = (candidateYear: number) =>
+      nextPeriods
+        .filter((period) => Number(period.start.slice(0, 4)) === candidateYear)
+        .map((period) => ({ start: period.start, end: period.end }));
+
+    return vacationWarnings(
+      {
+        year: activeYear,
+        asOf: profile.asOf,
+        profile: { employmentStart: profile.employmentStart, mainVacationDays: profile.mainVacationDays },
+        periods: inYear(activeYear),
+        previousYearPeriods: inYear(activeYear - 1),
+      },
+      lookupCalendar,
+    );
   }
+
+  function applyPeriods(next: Period[], activeYear: number) {
+    setPeriods(next);
+    setWarnings(warningsFor(next, activeYear));
+  }
+
+  useEffect(() => {
+    if (!drag || !grid) return;
+
+    async function finish() {
+      if (drag.periodId && !drag.edge && !drag.moved) {
+        const response = await fetch(`/api/periods/${drag.periodId}`, { method: "DELETE" });
+        if (response.ok) {
+          applyPeriods(
+            periods.filter((period) => period.id !== drag.periodId),
+            grid.year,
+          );
+        }
+        setDrag(null);
+        return;
+      }
+
+      const ordered = drag.start <= drag.end ? { start: drag.start, end: drag.end } : { start: drag.end, end: drag.start };
+      const response = drag.periodId
+        ? await fetch(`/api/periods/${drag.periodId}`, {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(ordered),
+          })
+        : await fetch("/api/periods", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(ordered),
+          });
+
+      const body = (await response.json()) as Period | { error?: string };
+      if (!response.ok) {
+        setError("error" in body ? body.error ?? "" : "Не удалось сохранить");
+        setDrag(null);
+        return;
+      }
+
+      setError("");
+      applyPeriods(
+        drag.periodId ? periods.map((period) => (period.id === drag.periodId ? body : period)) : [...periods, body],
+        grid.year,
+      );
+      setDrag(null);
+    }
+
+    void finish();
+  }, [drag, periods, grid, warningsFor, applyPeriods]);
+
+  if (!grid) return null;
+
+  const stats = yearVacationStats(
+    { year: grid.year, periods: periods.map((period) => ({ start: period.start, end: period.end })) },
+    lookupCalendar,
+  );
+
+  const selectionHint = (() => {
+    if (!drag) return "";
+    const first = drag.start < drag.end ? drag.start : drag.end;
+    const last = drag.start < drag.end ? drag.end : drag.start;
+    const days = grid.months
+      .flatMap((month) => month.days)
+      .filter((day) => day.date >= first && day.date <= last);
+    const holidays = days.filter((day) => lookupCalendar(day.date.slice(0, 4)).holidays.includes(day.date));
+    if (holidays.length === 0) return "";
+    return `из ${days.length} выделенных дней ${days.length - holidays.length} оплачиваются: ${holidays.join(", ")} праздничные`;
+  })();
 
   function periodAt(date: string) {
     return periods.find((period) => date >= period.start && date <= period.end);
@@ -93,12 +149,9 @@ export function VacationGrid({ grids, initialPeriods, calendars }: { grids: Year
   function beginDrag(date: string, event: React.MouseEvent) {
     event.preventDefault();
     const period = periodAt(date);
-    if (period && (event.target as HTMLElement).dataset.resize === "start") {
-      setDrag({ start: period.start, end: period.end, periodId: period.id, edge: "start", moved: false });
-      return;
-    }
-    if (period && (event.target as HTMLElement).dataset.resize === "end") {
-      setDrag({ start: period.start, end: period.end, periodId: period.id, edge: "end", moved: false });
+    const resize = (event.target as HTMLElement).dataset.resize;
+    if (period && resize) {
+      setDrag({ start: period.start, end: period.end, periodId: period.id, edge: resize as "start" | "end", moved: false });
       return;
     }
     if (period) {
@@ -110,45 +163,11 @@ export function VacationGrid({ grids, initialPeriods, calendars }: { grids: Year
 
   function extendDrag(date: string) {
     setDrag((current) => {
-      if (!current) return current;
-      if (current.periodId && !current.edge) return current;
+      if (!current || (current.periodId && !current.edge)) return current;
       if (current.edge === "start") return { ...current, start: date, moved: true };
       return { ...current, end: date, moved: true };
     });
   }
-
-  useEffect(() => {
-    if (!drag) return;
-    function finish() {
-      void commit(drag);
-      setDrag(null);
-    }
-    window.addEventListener("mouseup", finish);
-    return () => window.removeEventListener("mouseup", finish);
-  }, [drag]);
-
-  if (!grid) return null;
-
-  const stats = yearVacationStats(
-    { year: grid.year, periods: periods.map((period) => ({ start: period.start, end: period.end })) },
-    (year) => {
-      const calendar = calendars.find((candidate) => candidate.year === year);
-      if (!calendar) throw new Error(`Нет данных календаря на ${year} год`);
-      return calendar;
-    },
-  );
-
-  const selectionHint = (() => {
-    if (!drag) return "";
-    const first = drag.start < drag.end ? drag.start : drag.end;
-    const last = drag.start < drag.end ? drag.end : drag.start;
-    const days = grid.months
-      .flatMap((month) => month.days)
-      .filter((day) => day.date >= first && day.date <= last);
-    const holidays = days.filter((day) => day.kind === "holiday").map((day) => day.date);
-    if (holidays.length === 0) return "";
-    return `из ${days.length} выделенных дней ${days.length - holidays.length} оплачиваются: ${holidays.join(", ")} праздничные`;
-  })();
 
   return (
     <section className="mt-4 select-none">
@@ -167,6 +186,16 @@ export function VacationGrid({ grids, initialPeriods, calendars }: { grids: Year
 
       {error ? <p className="mt-3 border border-red-300 bg-red-50 p-2 text-red-700">{error}</p> : null}
 
+      {warnings.length > 0 ? (
+        <ul className="mt-3 space-y-1">
+          {warnings.map((warning) => (
+            <li key={warning.code + warning.message} className="border border-amber-300 bg-amber-50 p-2 text-amber-800">
+              {warning.message}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
         {grid.months.map((month) => (
           <div key={month.month}>
@@ -176,7 +205,8 @@ export function VacationGrid({ grids, initialPeriods, calendars }: { grids: Year
             <div className="mt-1 grid grid-cols-7 gap-1">
               {month.days.map((day) => {
                 const period = periodAt(day.date);
-                const selected = drag && day.date >= Math.min(drag.start, drag.end) && day.date <= Math.max(drag.start, drag.end);
+                const selected =
+                  drag && day.date >= Math.min(drag.start, drag.end) && day.date <= Math.max(drag.start, drag.end);
                 const isEdge = period && (day.date === period.start || day.date === period.end);
                 return (
                   <span
@@ -210,7 +240,9 @@ export function VacationGrid({ grids, initialPeriods, calendars }: { grids: Year
           <ul className="mt-2 space-y-1 text-sm">
             {stats.periods.map((period) => (
               <li key={`${period.start}-${period.end}`}>
-                {`${period.start} — ${period.end}: выделено ${period.selectedDays}, оплачивается ${period.paidDays}${period.holidaysInside > 0 ? `, праздничных дней внутри ${period.holidaysInside}` : ""}`}
+                {`${period.start} — ${period.end}: выделено ${period.selectedDays}, оплачивается ${period.paidDays}${
+                  period.holidaysInside > 0 ? `, праздничных дней внутри ${period.holidaysInside}` : ""
+                }`}
               </li>
             ))}
           </ul>

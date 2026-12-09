@@ -3,6 +3,7 @@ import { currentUser } from "@/lib/current-user";
 import { ensureEmploymentProfile } from "@/lib/employment-profile";
 import { accruedVacationDays } from "@/lib/vacation-calc";
 import { listVacationPeriods } from "@/lib/vacation-periods";
+import { vacationWarnings } from "@/lib/vacation-warnings";
 import { loadProductionCalendar, MissingProductionCalendarError } from "@/lib/production-calendar";
 import { buildYearGrid, type YearGrid } from "@/lib/year-grid";
 import { ProfileForm } from "./profile-form";
@@ -43,6 +44,23 @@ export default async function CalendarPage() {
     }
   }
 
+  const periodsInYear = (year: number) =>
+    initialPeriods.filter((period) => Number(period.start.slice(0, 4)) === year).map((period) => ({ start: period.start, end: period.end }));
+
+  const initialWarnings = vacationWarnings(
+    {
+      year: currentYear,
+      asOf: today,
+      profile: {
+        employmentStart: profile.employmentStart.toISOString().slice(0, 10),
+        mainVacationDays: profile.mainVacationDays,
+      },
+      periods: periodsInYear(currentYear),
+      previousYearPeriods: periodsInYear(currentYear - 1),
+    },
+    loadProductionCalendar,
+  );
+
   return (
     <main className="p-8">
       <h1 className="text-2xl font-semibold">Календарь отпусков</h1>
@@ -56,7 +74,17 @@ export default async function CalendarPage() {
         </p>
       ) : null}
 
-      <VacationGrid grids={grids} initialPeriods={initialPeriods} calendars={calendarSources} />
+      <VacationGrid
+          grids={grids}
+          calendars={calendarSources}
+          initialPeriods={initialPeriods}
+          initialWarnings={initialWarnings}
+          profile={{
+            employmentStart: profile.employmentStart.toISOString().slice(0, 10),
+            mainVacationDays: profile.mainVacationDays,
+            asOf: today,
+          }}
+        />
     </main>
   );
 }
