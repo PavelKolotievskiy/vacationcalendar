@@ -6,5 +6,6 @@ loadEnv();
 export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
+    fileParallelism: false,
   },
 });

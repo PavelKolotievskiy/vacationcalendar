@@ -3,7 +3,7 @@ import { db } from "../lib/db";
 import { createUser, findUserByEmail, sessionTokenFor, verifyPassword } from "../lib/auth";
 
 afterEach(async () => {
-  await db.user.deleteMany();
+  await db.user.deleteMany({ where: { email: { in: ["pavel@example.com", "other@example.com"] } } });
 });
 
 describe("регистрация и вход Пользователя", () => {
