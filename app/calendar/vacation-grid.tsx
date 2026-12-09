@@ -5,6 +5,7 @@ import type { YearGrid } from "@/lib/year-grid";
 import { yearVacationStats } from "@/lib/vacation-stats";
 import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
+import { rankMonths } from "@/lib/month-economics";
 
 type Period = { id: string; start: string; end: string };
 
@@ -145,6 +146,10 @@ export function VacationGrid({
   const salaryValue = Number(salary);
   const salaryError =
     salary !== "" && (!Number.isFinite(salaryValue) || salaryValue <= 0) ? "Оклад должен быть положительным числом" : "";
+
+  const monthRanking = salaryValue
+    ? rankMonths({ salary: salaryValue, months: grid.months, holidays: lookupCalendar(grid.year).holidays })
+    : [];
 
   const stats = yearVacationStats(
     { year: grid.year, periods: periods.map((period) => ({ start: period.start, end: period.end })) },
@@ -294,6 +299,7 @@ export function VacationGrid({
         </div>
         {salaryValue ? (
           <ul className="mt-2 space-y-1 text-sm">
+            <li>{`Потеря при отпуске в месяце (оклад минус отпускные за те же дни), от худшего месяца к лучшему:`}</li>
             {stats.periods.map((period) => (
               <li key={`pay-${period.start}-${period.end}`}>
                 {`${period.start} — ${period.end}: отпускные ${formatRub(vacationPay({ salary: salaryValue, paidDays: period.paidDays }))}`}
@@ -304,6 +310,25 @@ export function VacationGrid({
         ) : (
           <p className="mt-2 text-sm text-neutral-600">Без оклада денежные расчёты не показываются.</p>
         )}
+        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+          {monthRanking.map((economics, index) => (
+                <div
+                  key={economics.month}
+                  data-month={economics.month}
+                  className={`border p-2 text-sm ${index === 0 ? "border-red-400 bg-red-50" : index >= 9 ? "border-green-400 bg-green-50" : "border-neutral-200"}`}
+                >
+                  <div className="font-medium">{economics.month}</div>
+                  <div>{`рабочих дней: ${economics.workingDays}`}</div>
+                  <div>{`стоимость рабочего дня: ${formatRub(economics.costOfWorkingDay)}`}</div>
+                  <div>{`потеря: ${formatRub(economics.loss)}`}</div>
+                </div>
+              ))}
+        </div>
+        {salaryValue ? (
+          <p className="mt-2 text-sm text-neutral-600">
+            Худший месяц {monthRanking[0]?.month}: потеря {formatRub(monthRanking[0]?.loss ?? 0)}. Суммы до налога; после НДФЛ 13% примерно {formatRub((monthRanking[0]?.loss ?? 0) * 0.87)}. Метод: стоимость рабочего дня = Оклад / рабочие дни месяца, отпускные = Оклад / 29,3 на оплачиваемые дни.
+          </p>
+        ) : null}
       </section>
 
       <p className="mt-3 text-sm text-neutral-600">
