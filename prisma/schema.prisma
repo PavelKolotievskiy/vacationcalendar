@@ -1,0 +1,53 @@
+// No monetary fields anywhere: see docs/adr/0001 (salary is never stored).
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String              @id @default(cuid())
+  email        String              @unique
+  passwordHash String
+  createdAt    DateTime            @default(now())
+  profile      EmploymentProfile?
+  sessions     Session[]
+  passwordResets PasswordReset[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model EmploymentProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employer           String?
+  employmentStart    DateTime
+  mainVacationDays   Int      @default(28)
+  vacationPeriods    VacationPeriod[]
+}
+
+model VacationPeriod {
+  id        String            @id @default(cuid())
+  profileId String
+  profile   EmploymentProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  startDate DateTime
+  endDate   DateTime
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+}
