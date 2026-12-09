@@ -5,7 +5,7 @@ import { accruedVacationDays } from "@/lib/vacation-calc";
 import { loadProductionCalendar, MissingProductionCalendarError } from "@/lib/production-calendar";
 import { buildYearGrid, type YearGrid } from "@/lib/year-grid";
 import { ProfileForm } from "./profile-form";
-import { YearTabs } from "./year-tabs";
+import { VacationGrid } from "./vacation-grid";
 
 export default async function CalendarPage() {
   const user = await currentUser();
@@ -44,7 +44,7 @@ export default async function CalendarPage() {
         </p>
       ) : null}
 
-      <YearTabs grids={grids} />
+      <VacationGrid grids={grids} />
     </main>
   );
 }
