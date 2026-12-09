@@ -6,6 +6,7 @@ import { yearVacationStats } from "@/lib/vacation-stats";
 import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
 import { rankMonths } from "@/lib/month-economics";
+import { jsPDF } from "jspdf";
 
 type Period = { id: string; start: string; end: string };
 
@@ -183,6 +184,34 @@ export function VacationGrid({
     link.href = canvas.toDataURL("image/jpeg", 0.9);
     link.download = `vacations-${grid.year}.jpg`;
     link.click();
+  }
+
+  function downloadPdf() {
+    const lines = [
+      `Календарь отпусков ${grid.year} год`,
+      ...stats.periods.map(
+        (period) =>
+          `${period.start} - ${period.end}: выделено ${period.selectedDays}, оплачивается ${period.paidDays}${
+            salaryValue ? `, отпускные ${formatRub(vacationPay({ salary: salaryValue, paidDays: period.paidDays }))}` : ""
+          }`,
+      ),
+      salaryValue ? `Всего отпускных: ${formatRub(vacationPay({ salary: salaryValue, paidDays: stats.paidDays }))}` : "Суммы не включены: оклад не введён",
+    ];
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 60 + lines.length * 28;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#111111";
+    context.font = "18px sans-serif";
+    lines.forEach((line, index) => context.fillText(line, 24, 44 + index * 28));
+
+    const pdf = new jsPDF({ unit: "pt", format: "a4" });
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 24, 24, 540, (canvas.height * 540) / canvas.width);
+    pdf.save(salaryValue ? `vacations-${grid.year}-with-sums.pdf` : `vacations-${grid.year}.pdf`);
   }
 
   if (!grid) return null;
@@ -384,6 +413,9 @@ export function VacationGrid({
         </a>
         <button type="button" className="border px-3 py-1" onClick={downloadJpeg}>
           Скачать JPEG
+        </button>
+        <button type="button" className="border px-3 py-1" onClick={downloadPdf}>
+          {salaryValue ? "Скачать PDF с суммами" : "Скачать PDF без сумм"}
         </button>
       </div>
 
