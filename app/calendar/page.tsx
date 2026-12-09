@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/current-user";
 import { ensureEmploymentProfile } from "@/lib/employment-profile";
 import { accruedVacationDays } from "@/lib/vacation-calc";
+import { listVacationPeriods } from "@/lib/vacation-periods";
 import { loadProductionCalendar, MissingProductionCalendarError } from "@/lib/production-calendar";
 import { buildYearGrid, type YearGrid } from "@/lib/year-grid";
 import { ProfileForm } from "./profile-form";
@@ -18,6 +19,13 @@ export default async function CalendarPage() {
     mainVacationDays: profile.mainVacationDays,
     asOf: today,
   });
+
+  const periods = await listVacationPeriods(user.id);
+  const initialPeriods = periods.map((period) => ({
+    id: period.id,
+    start: period.startDate.toISOString().slice(0, 10),
+    end: period.endDate.toISOString().slice(0, 10),
+  }));
 
   const currentYear = Number(today.slice(0, 4));
   const grids: YearGrid[] = [];
@@ -44,7 +52,7 @@ export default async function CalendarPage() {
         </p>
       ) : null}
 
-      <VacationGrid grids={grids} />
+      <VacationGrid grids={grids} initialPeriods={initialPeriods} />
     </main>
   );
 }

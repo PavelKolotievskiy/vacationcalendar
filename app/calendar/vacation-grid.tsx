@@ -16,9 +16,9 @@ const kindClass: Record<string, string> = {
   transferredDayOff: "border-amber-300 bg-amber-50 text-amber-700",
 };
 
-export function VacationGrid({ grids }: { grids: YearGrid[] }) {
+export function VacationGrid({ grids, initialPeriods }: { grids: YearGrid[]; initialPeriods: Period[] }) {
   const [year, setYear] = useState(grids[0]?.year ?? 0);
-  const [periods, setPeriods] = useState<Period[]>([]);
+  const [periods, setPeriods] = useState<Period[]>(initialPeriods);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [error, setError] = useState("");
 
@@ -31,6 +31,11 @@ export function VacationGrid({ grids }: { grids: YearGrid[] }) {
   }, []);
 
   async function commit(drag: Drag) {
+    if (drag.periodId && !drag.edge && !drag.moved) {
+      const response = await fetch(`/api/periods/${drag.periodId}`, { method: "DELETE" });
+      if (response.ok) setPeriods((current) => current.filter((period) => period.id !== drag.periodId));
+      return;
+    }
     const ordered = drag.start <= drag.end ? { start: drag.start, end: drag.end } : { start: drag.end, end: drag.start };
     const response = drag.periodId
       ? await fetch(`/api/periods/${drag.periodId}`, {
@@ -50,14 +55,14 @@ export function VacationGrid({ grids }: { grids: YearGrid[] }) {
     }
     setError("");
     setPeriods((current) => (drag.periodId ? current.map((p) => (p.id === drag.periodId ? body : p)) : [...current, body]));
-  }
-
-  async function remove(periodId: string) {
-    const response = await fetch(`/api/periods/${periodId}`, { method: "DELETE" });
-    if (response.ok) setPeriods((current) => current.filter((period) => period.id !== periodId));
   }
 
   async function commit(drag: Drag) {
+    if (drag.periodId && !drag.edge && !drag.moved) {
+      const response = await fetch(`/api/periods/${drag.periodId}`, { method: "DELETE" });
+      if (response.ok) setPeriods((current) => current.filter((period) => period.id !== drag.periodId));
+      return;
+    }
     const ordered = drag.start <= drag.end ? { start: drag.start, end: drag.end } : { start: drag.end, end: drag.start };
     const response = drag.periodId
       ? await fetch(`/api/periods/${drag.periodId}`, {
@@ -77,11 +82,6 @@ export function VacationGrid({ grids }: { grids: YearGrid[] }) {
     }
     setError("");
     setPeriods((current) => (drag.periodId ? current.map((p) => (p.id === drag.periodId ? body : p)) : [...current, body]));
-  }
-
-  async function remove(periodId: string) {
-    const response = await fetch(`/api/periods/${periodId}`, { method: "DELETE" });
-    if (response.ok) setPeriods((current) => current.filter((period) => period.id !== periodId));
   }
 
   function periodAt(date: string) {
@@ -112,17 +112,6 @@ export function VacationGrid({ grids }: { grids: YearGrid[] }) {
       if (current.periodId && !current.edge) return current;
       if (current.edge === "start") return { ...current, start: date, moved: true };
       return { ...current, end: date, moved: true };
-    });
-  }
-
-  function release() {
-    setDrag((current) => {
-      if (!current) return current;
-      if (current.periodId && !current.edge && !current.moved) {
-        void remove(current.periodId);
-        return null;
-      }
-      return current;
     });
   }
 
@@ -201,7 +190,6 @@ export function VacationGrid({ grids }: { grids: YearGrid[] }) {
                     data-period={period?.id}
                     onMouseDown={(event) => beginDrag(day.date, event)}
                     onMouseEnter={() => extendDrag(day.date)}
-                    onMouseUp={release}
                     className={`relative border p-1 text-right text-sm ${period ? "border-blue-500 bg-blue-100" : selected ? "border-blue-300 bg-blue-50" : kindClass[day.kind]}`}
                   >
                     {isEdge ? (
