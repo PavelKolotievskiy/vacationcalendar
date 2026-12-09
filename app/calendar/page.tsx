@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export default async function CalendarPage() {
   const token = (await cookies()).get("session")?.value;
   const session = token ? await db.session.findUnique({ where: { id: token } }) : null;
