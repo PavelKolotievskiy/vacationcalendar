@@ -15,7 +15,9 @@ type Profile = { employmentStart: string; mainVacationDays: number; asOf: string
 type Drag = { start: string; end: string; periodId?: string; edge?: "start" | "end"; moved: boolean };
 
 const formatRub = (value: number) =>
-  value.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  value
+    .toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    .replace(/\u00a0/g, " ");
 
 const kindClass: Record<string, string> = {
   working: "border-neutral-300 bg-white",
