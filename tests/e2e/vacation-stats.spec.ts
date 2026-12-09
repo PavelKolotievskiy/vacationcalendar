@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("панель статистики года показывает выделенные и оплачиваемые дни", async ({ page, request }) => {
+test("панель статистики года показывает выделенные и оплачиваемые дни", async ({ page }) => {
   const email = `pavel-${Date.now()}@example.com`;
   await page.goto("/login");
   await page.getByPlaceholder("Email").fill(email);
@@ -8,10 +8,14 @@ test("панель статистики года показывает выдел
   await page.getByRole("button", { name: "Зарегистрироваться" }).click();
   await expect(page.getByRole("heading", { name: "Календарь отпусков" })).toBeVisible();
 
-  const created = await request.post("/api/periods", {
-    data: { start: "2026-01-01", end: "2026-01-14" },
-  });
-  expect(created.ok()).toBe(true);
+  const created = await page.evaluate(() =>
+    fetch("/api/periods", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ start: "2026-01-01", end: "2026-01-14" }),
+    }).then((response) => response.status),
+  );
+  expect(created).toBe(201);
 
   await page.goto("/calendar");
   await expect(page.getByText("Выделено 14 дней, оплачивается 6")).toBeVisible();
