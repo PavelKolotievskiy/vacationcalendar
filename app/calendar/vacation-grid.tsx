@@ -209,15 +209,12 @@ export function VacationGrid({ grids, initialPeriods }: { grids: YearGrid[]; ini
 
       <section className="mt-4 border p-3">
         <h2 className="font-medium">Статистика {grid.year} года</h2>
-        <p className="mt-1">
-          Выделено {stats.selectedDays} дней, оплачивается {stats.paidDays}
-        </p>
+        <p className="mt-1">{`Выделено ${stats.selectedDays} дней, оплачивается ${stats.paidDays}`}</p>
         {stats.periods.length > 0 ? (
           <ul className="mt-2 space-y-1 text-sm">
             {stats.periods.map((period) => (
               <li key={`${period.start}-${period.end}`}>
-                {period.start} — {period.end}: выделено {period.selectedDays}, оплачивается {period.paidDays}
-                {period.holidaysInside > 0 ? `, праздничных дней внутри ${period.holidaysInside}` : ""}
+                {`${period.start} — ${period.end}: выделено ${period.selectedDays}, оплачивается ${period.paidDays}${period.holidaysInside > 0 ? `, праздничных дней внутри ${period.holidaysInside}` : ""}`}
               </li>
             ))}
           </ul>
