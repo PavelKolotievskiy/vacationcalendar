@@ -129,7 +129,8 @@ export function VacationGrid({
       setDrag(null);
     }
 
-    void finish();
+    window.addEventListener("mouseup", finish, { once: true });
+    return () => window.removeEventListener("mouseup", finish);
   }, [drag, periods, grid, warningsFor, applyPeriods]);
 
   if (!grid) return null;
