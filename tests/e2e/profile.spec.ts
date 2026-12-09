@@ -10,6 +10,7 @@ test("профиль создаётся с дефолтами и сохраня�
   await expect(page.getByRole("heading", { name: "Календарь отпусков" })).toBeVisible();
   await expect(page.getByText("Основной отпуск, дней")).toBeVisible();
 
+  await expect(page.getByLabel("Дата трудоустройства")).toHaveValue(/\d{4}-\d{2}-\d{2}/);
   await expect(page.getByLabel("Основной отпуск, дней")).toHaveValue("28");
   await page.getByLabel("Основной отпуск, дней").fill("35");
   await page.getByRole("button", { name: "Сохранить профиль" }).click();

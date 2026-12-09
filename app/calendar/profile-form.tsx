@@ -22,7 +22,12 @@ export function ProfileForm() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ employmentStart, mainVacationDays }),
     });
-    setStatus(response.ok ? "Сохранено" : "Не сохранилось");
+    if (response.ok) {
+      setStatus("Сохранено");
+      return;
+    }
+    const body = (await response.json()) as { error?: string };
+    setStatus(body.error ?? "Не сохранилось");
   }
 
   return (
