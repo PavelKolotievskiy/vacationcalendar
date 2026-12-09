@@ -18,6 +18,8 @@ test("панель статистики года показывает выдел
   expect(created).toBe(201);
 
   await page.goto("/calendar");
+  const panel = await page.evaluate(() => document.body.innerText);
+  console.log("PANEL:", panel.split("\n").filter((line) => line.includes("Выделено") || line.includes("оплачивается") || line.includes("Статистика")).join(" | "));
   await expect(page.getByText("Выделено 14 дней, оплачивается 6")).toBeVisible();
   await expect(page.getByText("праздничных дней внутри 8")).toBeVisible();
 });
