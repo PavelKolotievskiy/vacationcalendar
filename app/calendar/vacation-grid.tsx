@@ -5,7 +5,7 @@ import type { YearGrid } from "@/lib/year-grid";
 
 type Period = { id: string; start: string; end: string };
 
-type Drag = { start: string; end: string; periodId?: string; edge?: "start" | "end" };
+type Drag = { start: string; end: string; periodId?: string; edge?: "start" | "end"; moved: boolean };
 
 const kindClass: Record<string, string> = {
   working: "border-neutral-300 bg-white",
@@ -90,33 +90,33 @@ export function VacationGrid({ grids }: { grids: YearGrid[] }) {
     event.preventDefault();
     const period = periodAt(date);
     if (period && (event.target as HTMLElement).dataset.resize === "start") {
-      setDrag({ start: period.start, end: period.end, periodId: period.id, edge: "start" });
+      setDrag({ start: period.start, end: period.end, periodId: period.id, edge: "start", moved: false });
       return;
     }
     if (period && (event.target as HTMLElement).dataset.resize === "end") {
-      setDrag({ start: period.start, end: period.end, periodId: period.id, edge: "end" });
+      setDrag({ start: period.start, end: period.end, periodId: period.id, edge: "end", moved: false });
       return;
     }
     if (period) {
-      setDrag({ start: period.start, end: period.end, periodId: period.id });
+      setDrag({ start: period.start, end: period.end, periodId: period.id, moved: false });
       return;
     }
-    setDrag({ start: date, end: date });
+    setDrag({ start: date, end: date, moved: false });
   }
 
   function extendDrag(date: string) {
     setDrag((current) => {
       if (!current) return current;
       if (current.periodId && !current.edge) return current;
-      if (current.edge === "start") return { ...current, start: date };
-      return { ...current, end: date };
+      if (current.edge === "start") return { ...current, start: date, moved: true };
+      return { ...current, end: date, moved: true };
     });
   }
 
   function release() {
     setDrag((current) => {
       if (!current) return current;
-      if (current.periodId && !current.edge && current.start === current.end) {
+      if (current.periodId && !current.edge && !current.moved) {
         void remove(current.periodId);
         return null;
       }
