@@ -19,6 +19,9 @@ export async function PUT(request: Request) {
   if (body.mainVacationDays !== undefined && (body.mainVacationDays < 1 || body.mainVacationDays > 120)) {
     return NextResponse.json({ error: "Длина отпуска должна быть от 1 до 120 дней" }, { status: 400 });
   }
+  if (body.employmentStart !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(body.employmentStart)) {
+    return NextResponse.json({ error: "Дата трудоустройства должна быть в формате ГГГГ-ММ-ДД" }, { status: 400 });
+  }
   const profile = await updateEmploymentProfile(user.id, body);
   return NextResponse.json({
     employmentStart: profile.employmentStart.toISOString().slice(0, 10),
