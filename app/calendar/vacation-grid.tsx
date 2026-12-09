@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { YearGrid } from "@/lib/year-grid";
 import { yearVacationStats } from "@/lib/vacation-stats";
 import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
+import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
 
 type Period = { id: string; start: string; end: string };
 
@@ -12,6 +13,9 @@ export type CalendarSource = { year: number; holidays: string[]; additionalDaysO
 type Profile = { employmentStart: string; mainVacationDays: number; asOf: string };
 
 type Drag = { start: string; end: string; periodId?: string; edge?: "start" | "end"; moved: boolean };
+
+const formatRub = (value: number) =>
+  value.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const kindClass: Record<string, string> = {
   working: "border-neutral-300 bg-white",
@@ -38,6 +42,7 @@ export function VacationGrid({
   const [drag, setDrag] = useState<Drag | null>(null);
   const [error, setError] = useState("");
   const [warnings, setWarnings] = useState<VacationWarning[]>(initialWarnings);
+  const [salary, setSalary] = useState("");
 
   useEffect(() => {
     fetch("/api/periods")
@@ -134,6 +139,10 @@ export function VacationGrid({
   }, [drag, periods, grid, warningsFor, applyPeriods]);
 
   if (!grid) return null;
+
+  const salaryValue = Number(salary);
+  const salaryError =
+    salary !== "" && (!Number.isFinite(salaryValue) || salaryValue <= 0) ? "Оклад должен быть положительным числом" : "";
 
   const stats = yearVacationStats(
     { year: grid.year, periods: periods.map((period) => ({ start: period.start, end: period.end })) },
@@ -260,6 +269,39 @@ export function VacationGrid({
           <p className="mt-2 text-sm text-neutral-600">Периодов отпуска пока нет.</p>
         )}
         {selectionHint ? <p className="mt-2 text-sm text-blue-700">{selectionHint}</p> : null}
+      </section>
+
+      <section className="mt-4 border p-3">
+        <h2 className="font-medium">Оклад</h2>
+        <p className="mt-1 text-sm text-neutral-600">
+          Введи месячный оклад, чтобы увидеть отпускные. Он остаётся в этом браузере и никуда не отправляется.
+        </p>
+        <div className="mt-2 flex items-center gap-3">
+          <input
+            className="border p-2 w-40"
+            type="number"
+            min={1}
+            value={salary}
+            onChange={(event) => setSalary(event.target.value)}
+            placeholder="Оклад, ₽"
+            data-salary
+          />
+          <span className="text-sm text-neutral-600">
+            {salaryError || (salaryValue ? `средний дневной заработок ${formatRub(averageDailyEarnings(salaryValue))}` : "")}
+          </span>
+        </div>
+        {salaryValue ? (
+          <ul className="mt-2 space-y-1 text-sm">
+            {stats.periods.map((period) => (
+              <li key={`pay-${period.start}-${period.end}`}>
+                {`${period.start} — ${period.end}: отпускные ${formatRub(vacationPay({ salary: salaryValue, paidDays: period.paidDays }))}`}
+              </li>
+            ))}
+            <li>{`Всего отпускных: ${formatRub(vacationPay({ salary: salaryValue, paidDays: stats.paidDays }))}`}</li>
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-neutral-600">Без оклада денежные расчёты не показываются.</p>
+        )}
       </section>
 
       <p className="mt-3 text-sm text-neutral-600">
