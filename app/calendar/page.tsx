@@ -28,6 +28,10 @@ export default async function CalendarPage() {
   }));
 
   const currentYear = Number(today.slice(0, 4));
+  const calendarSources = [currentYear, currentYear + 1].map((year) => {
+    const calendar = loadProductionCalendar(year);
+    return { year, holidays: calendar.holidays, additionalDaysOff: calendar.additionalDaysOff };
+  });
   const grids: YearGrid[] = [];
   const missingYears: number[] = [];
   for (const year of [currentYear, currentYear + 1]) {
@@ -52,7 +56,7 @@ export default async function CalendarPage() {
         </p>
       ) : null}
 
-      <VacationGrid grids={grids} initialPeriods={initialPeriods} />
+      <VacationGrid grids={grids} initialPeriods={initialPeriods} calendars={calendarSources} />
     </main>
   );
 }

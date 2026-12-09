@@ -6,6 +6,8 @@ import { yearVacationStats } from "@/lib/vacation-stats";
 
 type Period = { id: string; start: string; end: string };
 
+export type CalendarSource = { year: number; holidays: string[]; additionalDaysOff: string[] };
+
 
 type Drag = { start: string; end: string; periodId?: string; edge?: "start" | "end"; moved: boolean };
 
@@ -16,7 +18,7 @@ const kindClass: Record<string, string> = {
   transferredDayOff: "border-amber-300 bg-amber-50 text-amber-700",
 };
 
-export function VacationGrid({ grids, initialPeriods }: { grids: YearGrid[]; initialPeriods: Period[] }) {
+export function VacationGrid({ grids, initialPeriods, calendars }: { grids: YearGrid[]; initialPeriods: Period[]; calendars: CalendarSource[] }) {
   const [year, setYear] = useState(grids[0]?.year ?? 0);
   const [periods, setPeriods] = useState<Period[]>(initialPeriods);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -130,15 +132,9 @@ export function VacationGrid({ grids, initialPeriods }: { grids: YearGrid[]; ini
   const stats = yearVacationStats(
     { year: grid.year, periods: periods.map((period) => ({ start: period.start, end: period.end })) },
     (year) => {
-      const candidate = grids.find((item) => item.year === year);
-      if (!candidate) throw new Error(`Нет данных календаря на ${year} год`);
-      return {
-        ...candidate,
-        holidays: candidate.months.flatMap((month) => month.days.filter((day) => day.kind === "holiday").map((day) => day.date)),
-        additionalDaysOff: candidate.months.flatMap((month) =>
-          month.days.filter((day) => day.kind === "transferredDayOff").map((day) => day.date),
-        ),
-      };
+      const calendar = calendars.find((candidate) => candidate.year === year);
+      if (!calendar) throw new Error(`Нет данных календаря на ${year} год`);
+      return calendar;
     },
   );
 
