@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { YearGrid } from "@/lib/year-grid";
 import { yearVacationStats } from "@/lib/vacation-stats";
 import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
@@ -47,6 +48,7 @@ export function VacationGrid({
   const [error, setError] = useState("");
   const [warnings, setWarnings] = useState<VacationWarning[]>(initialWarnings);
   const [salary, setSalary] = useState("");
+  const router = useRouter();
 
   useEffect(() => {
     fetch("/api/periods")
@@ -418,6 +420,27 @@ export function VacationGrid({
           {salaryValue ? "Скачать PDF с суммами" : "Скачать PDF без сумм"}
         </button>
       </div>
+
+      <section className="mt-4 border border-red-200 p-3">
+        <h2 className="font-medium text-red-700">Удаление аккаунта</h2>
+        <p className="mt-1 text-sm text-neutral-600">
+          Удалит Пользователя, профиль, Периоды отпуска и сессии. Отменить нельзя.
+        </p>
+        <button
+          type="button"
+          className="mt-2 border border-red-400 bg-red-50 px-3 py-1 text-red-700"
+          onClick={async () => {
+            const response = await fetch("/api/account", {
+              method: "DELETE",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ confirm: window.confirm("Удалить аккаунт со всеми данными?") ? "DELETE" : "" }),
+            });
+            if (response.ok) router.push("/login");
+          }}
+        >
+          Удалить аккаунт
+        </button>
+      </section>
 
       <p className="mt-3 text-sm text-neutral-600">
         Перетащи по дням, чтобы отметить отпуск. Клик по отмеченному удаляет его, тяга за синюю грань меняет границу.
