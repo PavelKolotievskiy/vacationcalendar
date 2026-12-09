@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { YearGrid } from "@/lib/year-grid";
+import { yearVacationStats } from "@/lib/vacation-stats";
 
 type Period = { id: string; start: string; end: string };
+
 
 type Drag = { start: string; end: string; periodId?: string; edge?: "start" | "end"; moved: boolean };
 
@@ -136,6 +138,33 @@ export function VacationGrid({ grids }: { grids: YearGrid[] }) {
 
   if (!grid) return null;
 
+  const stats = yearVacationStats(
+    { year: grid.year, periods: periods.map((period) => ({ start: period.start, end: period.end })) },
+    (year) => {
+      const candidate = grids.find((item) => item.year === year);
+      if (!candidate) throw new Error(`Нет данных календаря на ${year} год`);
+      return {
+        ...candidate,
+        holidays: candidate.months.flatMap((month) => month.days.filter((day) => day.kind === "holiday").map((day) => day.date)),
+        additionalDaysOff: candidate.months.flatMap((month) =>
+          month.days.filter((day) => day.kind === "transferredDayOff").map((day) => day.date),
+        ),
+      };
+    },
+  );
+
+  const selectionHint = (() => {
+    if (!drag) return "";
+    const first = drag.start < drag.end ? drag.start : drag.end;
+    const last = drag.start < drag.end ? drag.end : drag.start;
+    const days = grid.months
+      .flatMap((month) => month.days)
+      .filter((day) => day.date >= first && day.date <= last);
+    const holidays = days.filter((day) => day.kind === "holiday").map((day) => day.date);
+    if (holidays.length === 0) return "";
+    return `из ${days.length} выделенных дней ${days.length - holidays.length} оплачиваются: ${holidays.join(", ")} праздничные`;
+  })();
+
   return (
     <section className="mt-4 select-none">
       <div className="flex gap-2">
@@ -189,6 +218,26 @@ export function VacationGrid({ grids }: { grids: YearGrid[] }) {
           </div>
         ))}
       </div>
+
+      <section className="mt-4 border p-3">
+        <h2 className="font-medium">Статистика {grid.year} года</h2>
+        <p className="mt-1">
+          Выделено {stats.selectedDays} дней, оплачивается {stats.paidDays}
+        </p>
+        {stats.periods.length > 0 ? (
+          <ul className="mt-2 space-y-1 text-sm">
+            {stats.periods.map((period) => (
+              <li key={`${period.start}-${period.end}`}>
+                {period.start} — {period.end}: выделено {period.selectedDays}, оплачивается {period.paidDays}
+                {period.holidaysInside > 0 ? `, праздничных дней внутри ${period.holidaysInside}` : ""}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-neutral-600">Периодов отпуска пока нет.</p>
+        )}
+        {selectionHint ? <p className="mt-2 text-sm text-blue-700">{selectionHint}</p> : null}
+      </section>
 
       <p className="mt-3 text-sm text-neutral-600">
         Перетащи по дням, чтобы отметить отпуск. Клик по отмеченному удаляет его, тяга за синюю грань меняет границу.
