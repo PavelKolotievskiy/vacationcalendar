@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { YearGrid } from "@/lib/year-grid";
 import { yearVacationStats } from "@/lib/vacation-stats";
 import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
@@ -47,13 +47,17 @@ export function VacationGrid({
 
   const grid = grids.find((candidate) => candidate.year === year) ?? grids[0];
 
-  function lookupCalendar(candidateYear: number) {
-    const calendar = calendars.find((candidate) => candidate.year === candidateYear);
-    if (!calendar) throw new Error(`Нет данных календаря на ${candidateYear} год`);
-    return calendar;
-  }
+  const lookupCalendar = useCallback(
+    (candidateYear: number) => {
+      const calendar = calendars.find((candidate) => candidate.year === candidateYear);
+      if (!calendar) throw new Error(`Нет данных календаря на ${candidateYear} год`);
+      return calendar;
+    },
+    [calendars],
+  );
 
-  function warningsFor(nextPeriods: Period[], activeYear: number) {
+  const warningsFor = useCallback(
+    (nextPeriods: Period[], activeYear: number) => {
     const inYear = (candidateYear: number) =>
       nextPeriods
         .filter((period) => Number(period.start.slice(0, 4)) === candidateYear)
@@ -69,12 +73,17 @@ export function VacationGrid({
       },
       lookupCalendar,
     );
-  }
+    },
+    [lookupCalendar, profile],
+  );
 
-  function applyPeriods(next: Period[], activeYear: number) {
-    setPeriods(next);
-    setWarnings(warningsFor(next, activeYear));
-  }
+  const applyPeriods = useCallback(
+    (next: Period[], activeYear: number) => {
+      setPeriods(next);
+      setWarnings(warningsFor(next, activeYear));
+    },
+    [warningsFor],
+  );
 
   useEffect(() => {
     if (!drag || !grid) return;
