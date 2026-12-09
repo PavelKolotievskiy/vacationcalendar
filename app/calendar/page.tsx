@@ -2,7 +2,10 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/current-user";
 import { ensureEmploymentProfile } from "@/lib/employment-profile";
 import { accruedVacationDays } from "@/lib/vacation-calc";
+import { loadProductionCalendar, MissingProductionCalendarError } from "@/lib/production-calendar";
+import { buildYearGrid, type YearGrid } from "@/lib/year-grid";
 import { ProfileForm } from "./profile-form";
+import { YearTabs } from "./year-tabs";
 
 export default async function CalendarPage() {
   const user = await currentUser();
@@ -16,6 +19,18 @@ export default async function CalendarPage() {
     asOf: today,
   });
 
+  const currentYear = Number(today.slice(0, 4));
+  const grids: YearGrid[] = [];
+  const missingYears: number[] = [];
+  for (const year of [currentYear, currentYear + 1]) {
+    try {
+      grids.push(buildYearGrid(loadProductionCalendar(year)));
+    } catch (error) {
+      if (error instanceof MissingProductionCalendarError) missingYears.push(year);
+      else throw error;
+    }
+  }
+
   return (
     <main className="p-8">
       <h1 className="text-2xl font-semibold">Календарь отпусков</h1>
@@ -23,7 +38,13 @@ export default async function CalendarPage() {
         Накопленные дни: {accrual.accruedDays} из {accrual.mainVacationDays}
       </p>
       <ProfileForm />
-      <p className="mt-4 text-neutral-600">Годовые сетки появятся в билете 3.</p>
+      {missingYears.length > 0 ? (
+        <p className="mt-4 border border-red-300 bg-red-50 p-3 text-red-700">
+          Нет данных производственного календаря на {missingYears.join(", ")} год. Расчёты для этих годов недоступны.
+        </p>
+      ) : null}
+
+      <YearTabs grids={grids} />
     </main>
   );
 }
