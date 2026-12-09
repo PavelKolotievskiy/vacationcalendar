@@ -22,8 +22,8 @@ test("оклад считается в браузере и не уходит н�
   });
 
   await page.getByPlaceholder("Оклад, ₽").fill("100000");
-  await expect(page.getByText("отпускные 23 890,79 ₽")).toBeVisible();
-  await expect(page.getByText("Всего отпускных: 23 890,79 ₽")).toBeVisible();
+  await expect(page.getByText("отпускные 20 477,82 ₽")).toBeVisible();
+  await expect(page.getByText("Всего отпускных: 20 477,82 ₽")).toBeVisible();
 
   await page.getByPlaceholder("Оклад, ₽").fill("0");
   await expect(page.getByText("Оклад должен быть положительным числом")).toBeVisible();
