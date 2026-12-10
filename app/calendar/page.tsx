@@ -9,6 +9,10 @@ import { ProfileForm } from "./profile-form";
 import { LogoutButton } from "./logout-button";
 import { VacationGrid, type CalendarSource } from "./vacation-grid";
 
+// Страница зависит от сессии и данных Пользователя, поэтому статической оболочки
+// у неё нет: разрешаем блокирующий рендер вместо обязательного <Suspense>.
+export const instant = false;
+
 export default async function CalendarPage() {
   const user = await currentUser();
   if (!user) redirect("/login");

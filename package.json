@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "lint:workflows": "bash scripts/jactionlint.sh",
+    "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run lint:workflows",
     "test": "vitest run",
     "test:watch": "vitest",
