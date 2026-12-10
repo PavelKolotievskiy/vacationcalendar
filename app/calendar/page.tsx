@@ -6,6 +6,7 @@ import { listVacationPeriods } from "@/lib/vacation-periods";
 import { loadProductionCalendar, MissingProductionCalendarError } from "@/lib/production-calendar";
 import { buildYearGrid, type YearGrid } from "@/lib/year-grid";
 import { ProfileForm } from "./profile-form";
+import { LogoutButton } from "./logout-button";
 import { VacationGrid, type CalendarSource } from "./vacation-grid";
 
 export default async function CalendarPage() {
@@ -44,10 +45,15 @@ export default async function CalendarPage() {
 
   return (
     <main className="p-8">
-      <h1 className="text-2xl font-semibold">Календарь отпусков</h1>
-      <p className="mt-2 text-neutral-700">
-        Накопленные дни: {accrual.accruedDays} из {accrual.mainVacationDays}
-      </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Календарь отпусков</h1>
+          <p className="mt-2 text-neutral-700">
+            Накопленные дни: {accrual.accruedDays} из {accrual.mainVacationDays}
+          </p>
+        </div>
+        <LogoutButton />
+      </div>
       <ProfileForm />
       {missingYears.length > 0 ? (
         <p className="mt-4 border border-red-300 bg-red-50 p-3 text-red-700">
