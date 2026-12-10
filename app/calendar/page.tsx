@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/current-user";
 import { ensureEmploymentProfile } from "@/lib/employment-profile";
-import { accruedVacationDays } from "@/lib/vacation-calc";
+import { accruedVacationDays, periodsWithinYears } from "@/lib/vacation-calc";
 import { listVacationPeriods } from "@/lib/vacation-periods";
-import { vacationWarnings } from "@/lib/vacation-warnings";
+import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
 import { loadProductionCalendar, MissingProductionCalendarError } from "@/lib/production-calendar";
 import { buildYearGrid, type YearGrid } from "@/lib/year-grid";
 import { ProfileForm } from "./profile-form";
-import { VacationGrid } from "./vacation-grid";
+import { VacationGrid, type CalendarSource } from "./vacation-grid";
 
 export default async function CalendarPage() {
   const user = await currentUser();
@@ -29,37 +29,44 @@ export default async function CalendarPage() {
   }));
 
   const currentYear = Number(today.slice(0, 4));
-  const calendarSources = [currentYear, currentYear + 1].map((year) => {
-    const calendar = loadProductionCalendar(year);
-    return { year, holidays: calendar.holidays, additionalDaysOff: calendar.additionalDaysOff };
-  });
   const grids: YearGrid[] = [];
+  const calendarSources: CalendarSource[] = [];
   const missingYears: number[] = [];
   for (const year of [currentYear, currentYear + 1]) {
     try {
-      grids.push(buildYearGrid(loadProductionCalendar(year)));
+      const calendar = loadProductionCalendar(year);
+      grids.push(buildYearGrid(calendar));
+      calendarSources.push({ year, holidays: calendar.holidays, additionalDaysOff: calendar.additionalDaysOff });
     } catch (error) {
       if (error instanceof MissingProductionCalendarError) missingYears.push(year);
       else throw error;
     }
   }
 
-  const periodsInYear = (year: number) =>
-    initialPeriods.filter((period) => Number(period.start.slice(0, 4)) === year).map((period) => ({ start: period.start, end: period.end }));
-
-  const initialWarnings = vacationWarnings(
-    {
-      year: currentYear,
-      asOf: today,
-      profile: {
-        employmentStart: profile.employmentStart.toISOString().slice(0, 10),
-        mainVacationDays: profile.mainVacationDays,
-      },
-      periods: periodsInYear(currentYear),
-      previousYearPeriods: periodsInYear(currentYear - 1),
-    },
-    loadProductionCalendar,
+  const countedPeriods = periodsWithinYears(
+    initialPeriods,
+    calendarSources.map((calendar) => calendar.year),
   );
+
+  const periodsInYear = (year: number) =>
+    countedPeriods.filter((period) => Number(period.start.slice(0, 4)) === year).map((period) => ({ start: period.start, end: period.end }));
+
+  const initialWarnings: VacationWarning[] =
+    grids.length === 0
+      ? []
+      : vacationWarnings(
+          {
+            year: currentYear,
+            asOf: today,
+            profile: {
+              employmentStart: profile.employmentStart.toISOString().slice(0, 10),
+              mainVacationDays: profile.mainVacationDays,
+            },
+            periods: periodsInYear(currentYear),
+            previousYearPeriods: periodsInYear(currentYear - 1),
+          },
+          loadProductionCalendar,
+        );
 
   return (
     <main className="p-8">

@@ -28,6 +28,14 @@ function holidaySet(calendars: CalendarLookup, years: number[]): Set<string> {
 
 export type YearPart = { year: number; start: string; end: string; selectedDays: number; paidDays: number };
 
+/** Оставляет Периоды, целиком попадающие в годы, для которых есть календарь. */
+export function periodsWithinYears(periods: DateRange[], years: number[]): DateRange[] {
+  const known = new Set(years);
+  return periods.filter(
+    (period) => known.has(Number(period.start.slice(0, 4))) && known.has(Number(period.end.slice(0, 4))),
+  );
+}
+
 export function splitPeriodByYear(range: DateRange, calendars: CalendarLookup): YearPart[] {
   const days = eachDay(range);
   const parts: YearPart[] = [];

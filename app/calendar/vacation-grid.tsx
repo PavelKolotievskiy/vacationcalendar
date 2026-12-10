@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { mondayFirstOffset, WEEKDAYS, type YearGrid } from "@/lib/year-grid";
 import { DEFAULT_JPEG_LAYOUT, jpegCanvasSize, monthPlacement, weekdaySlot } from "@/lib/export-image";
+import { periodsWithinYears } from "@/lib/vacation-calc";
 import { yearVacationStats } from "@/lib/vacation-stats";
 import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
@@ -70,8 +71,12 @@ export function VacationGrid({
 
   const warningsFor = useCallback(
     (nextPeriods: Period[], activeYear: number) => {
+    const counted = periodsWithinYears(
+      nextPeriods.map((period) => ({ start: period.start, end: period.end })),
+      calendars.map((calendar) => calendar.year),
+    );
     const inYear = (candidateYear: number) =>
-      nextPeriods
+      counted
         .filter((period) => Number(period.start.slice(0, 4)) === candidateYear)
         .map((period) => ({ start: period.start, end: period.end }));
 
@@ -86,7 +91,7 @@ export function VacationGrid({
       lookupCalendar,
     );
     },
-    [lookupCalendar, profile],
+    [calendars, lookupCalendar, profile],
   );
 
   const applyPeriods = useCallback(
@@ -229,8 +234,13 @@ export function VacationGrid({
     ? rankMonths({ salary: salaryValue, months: grid.months, holidays: lookupCalendar(grid.year).holidays })
     : [];
 
+  const countedPeriods = periodsWithinYears(
+    periods.map((period) => ({ start: period.start, end: period.end })),
+    calendars.map((calendar) => calendar.year),
+  );
+
   const stats = yearVacationStats(
-    { year: grid.year, periods: periods.map((period) => ({ start: period.start, end: period.end })) },
+    { year: grid.year, periods: countedPeriods },
     lookupCalendar,
   );
 
@@ -292,6 +302,12 @@ export function VacationGrid({
       </div>
 
       {error ? <p className="mt-3 border border-red-300 bg-red-50 p-2 text-red-700">{error}</p> : null}
+
+      {countedPeriods.length < periods.length ? (
+        <p className="mt-3 border border-amber-300 bg-amber-50 p-2 text-amber-800">
+          Часть Периодов выходит за пределы доступных лет и не участвует в расчётах.
+        </p>
+      ) : null}
 
       {warnings.length > 0 ? (
         <ul className="mt-3 space-y-1">
