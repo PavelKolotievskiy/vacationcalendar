@@ -8,7 +8,7 @@ import { periodsWithinYears, periodOverlapsYear } from "@/lib/vacation-calc";
 import { yearVacationStats } from "@/lib/vacation-stats";
 import { vacationWarnings } from "@/lib/vacation-warnings";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
-import { rankMonths } from "@/lib/month-economics";
+import { rankMonths, periodEconomics } from "@/lib/month-economics";
 import { jsPDF } from "jspdf";
 
 type Period = { id: string; start: string; end: string };
@@ -410,15 +410,26 @@ export function VacationGrid({
           </span>
         </div>
         {salaryValue ? (
-          <ul className="mt-2 space-y-1 text-sm">
-            <li>{`Потеря при отпуске в месяце (оклад минус отпускные за те же дни), от худшего месяца к лучшему:`}</li>
-            {stats.periods.map((period) => (
-              <li key={`pay-${period.start}-${period.end}`}>
-                {`${period.start} — ${period.end}: отпускные ${formatRub(vacationPay({ salary: salaryValue, paidDays: period.paidDays }))}`}
-              </li>
-            ))}
-            <li>{`Всего отпускных: ${formatRub(vacationPay({ salary: salaryValue, paidDays: stats.paidDays }))}`}</li>
-          </ul>
+          <div className="mt-2 space-y-1 text-sm">
+            <p className="font-medium">Отпускные и потеря по каждому Периоду</p>
+            <ul className="space-y-1">
+              {stats.periods.map((period) => {
+                const economics = periodEconomics({
+                  salary: salaryValue,
+                  period,
+                  months: grid.months,
+                  holidays: lookupCalendar(grid.year).holidays,
+                });
+                return (
+                  <li key={`pay-${period.start}-${period.end}`} data-period-economics={period.start}>
+                    {`${period.start} — ${period.end}: отпускные ${formatRub(economics.vacationPay)}, потеря ${formatRub(economics.loss)}`}
+                  </li>
+                );
+              })}
+            </ul>
+            <p>{`Всего отпускных: ${formatRub(vacationPay({ salary: salaryValue, paidDays: stats.paidDays }))}`}</p>
+            <p className="pt-2 font-medium">Если взять отпуск на весь месяц</p>
+          </div>
         ) : (
           <p className="mt-2 text-sm text-neutral-600">Без оклада денежные расчёты не показываются.</p>
         )}
