@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { mondayFirstOffset, WEEKDAYS, type YearGrid } from "@/lib/year-grid";
 import { DEFAULT_JPEG_LAYOUT, jpegCanvasSize, monthPlacement, weekdaySlot } from "@/lib/export-image";
-import { periodsWithinYears } from "@/lib/vacation-calc";
+import { periodsWithinYears, periodOverlapsYear } from "@/lib/vacation-calc";
 import { yearVacationStats } from "@/lib/vacation-stats";
-import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
+import { vacationWarnings } from "@/lib/vacation-warnings";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
 import { rankMonths } from "@/lib/month-economics";
 import { jsPDF } from "jspdf";
@@ -35,20 +35,17 @@ export function VacationGrid({
   grids,
   calendars,
   initialPeriods,
-  initialWarnings,
   profile,
 }: {
   grids: YearGrid[];
   calendars: CalendarSource[];
   initialPeriods: Period[];
-  initialWarnings: VacationWarning[];
   profile: Profile;
 }) {
   const [year, setYear] = useState(grids[0]?.year ?? 0);
   const [periods, setPeriods] = useState<Period[]>(initialPeriods);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [error, setError] = useState("");
-  const [warnings, setWarnings] = useState<VacationWarning[]>(initialWarnings);
   const [salary, setSalary] = useState("");
   const router = useRouter();
 
@@ -77,7 +74,7 @@ export function VacationGrid({
     );
     const inYear = (candidateYear: number) =>
       counted
-        .filter((period) => Number(period.start.slice(0, 4)) === candidateYear)
+        .filter((period) => periodOverlapsYear(period, candidateYear))
         .map((period) => ({ start: period.start, end: period.end }));
 
     return vacationWarnings(
@@ -94,33 +91,30 @@ export function VacationGrid({
     [calendars, lookupCalendar, profile],
   );
 
-  const applyPeriods = useCallback(
-    (next: Period[], activeYear: number) => {
-      setPeriods(next);
-      setWarnings(warningsFor(next, activeYear));
-    },
-    [warningsFor],
-  );
+  const warnings = useMemo(() => warningsFor(periods, year), [warningsFor, periods, year]);
+
+  const applyPeriods = useCallback((next: Period[]) => setPeriods(next), []);
 
   useEffect(() => {
     if (!drag || !grid) return;
+    const activeDrag = drag;
 
     async function finish() {
-      if (drag.periodId && !drag.edge && !drag.moved) {
-        const response = await fetch(`/api/periods/${drag.periodId}`, { method: "DELETE" });
+      if (activeDrag.periodId && !activeDrag.edge && !activeDrag.moved) {
+        const response = await fetch(`/api/periods/${activeDrag.periodId}`, { method: "DELETE" });
         if (response.ok) {
-          applyPeriods(
-            periods.filter((period) => period.id !== drag.periodId),
-            grid.year,
-          );
+          applyPeriods(periods.filter((period) => period.id !== activeDrag.periodId));
         }
         setDrag(null);
         return;
       }
 
-      const ordered = drag.start <= drag.end ? { start: drag.start, end: drag.end } : { start: drag.end, end: drag.start };
-      const response = drag.periodId
-        ? await fetch(`/api/periods/${drag.periodId}`, {
+      const ordered =
+        activeDrag.start <= activeDrag.end
+          ? { start: activeDrag.start, end: activeDrag.end }
+          : { start: activeDrag.end, end: activeDrag.start };
+      const response = activeDrag.periodId
+        ? await fetch(`/api/periods/${activeDrag.periodId}`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(ordered),
@@ -138,17 +132,19 @@ export function VacationGrid({
         return;
       }
 
+      const saved = body as Period;
       setError("");
       applyPeriods(
-        drag.periodId ? periods.map((period) => (period.id === drag.periodId ? body : period)) : [...periods, body],
-        grid.year,
+        activeDrag.periodId
+          ? periods.map((period) => (period.id === activeDrag.periodId ? saved : period))
+          : [...periods, saved],
       );
       setDrag(null);
     }
 
     window.addEventListener("mouseup", finish, { once: true });
     return () => window.removeEventListener("mouseup", finish);
-  }, [drag, periods, grid, warningsFor, applyPeriods]);
+  }, [drag, periods, grid, applyPeriods]);
 
   function downloadJpeg() {
     const layout = DEFAULT_JPEG_LAYOUT;

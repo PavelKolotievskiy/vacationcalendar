@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export function ProfileForm() {
+  const router = useRouter();
   const [employmentStart, setEmploymentStart] = useState("");
   const [mainVacationDays, setMainVacationDays] = useState(28);
   const [status, setStatus] = useState("");
@@ -24,6 +26,7 @@ export function ProfileForm() {
     });
     if (response.ok) {
       setStatus("Сохранено");
+      router.refresh();
       return;
     }
     const body = (await response.json()) as { error?: string };

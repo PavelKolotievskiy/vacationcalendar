@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadProductionCalendar } from "../lib/production-calendar";
-import { periodsWithinYears, splitPeriodByYear } from "../lib/vacation-calc";
+import { periodOverlapsYear, periodsWithinYears, splitPeriodByYear } from "../lib/vacation-calc";
 
 describe("Период отпуска через границу года", () => {
   it("24.12.2026-12.01.2027 остаётся одним Периодом и раскладывается по годам", () => {
@@ -17,5 +17,13 @@ describe("Период отпуска через границу года", () =>
       { start: "2027-12-24", end: "2028-01-12" },
     ];
     expect(periodsWithinYears(periods, [2026, 2027])).toEqual([{ start: "2026-07-01", end: "2026-07-14" }]);
+  });
+
+  it("Период через границу года задевает оба года", () => {
+    const period = { start: "2026-12-24", end: "2027-01-12" };
+    expect(periodOverlapsYear(period, 2026)).toBe(true);
+    expect(periodOverlapsYear(period, 2027)).toBe(true);
+    expect(periodOverlapsYear(period, 2028)).toBe(false);
+    expect(periodOverlapsYear({ start: "2026-01-01", end: "2026-12-31" }, 2026)).toBe(true);
   });
 });

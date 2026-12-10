@@ -28,6 +28,11 @@ function holidaySet(calendars: CalendarLookup, years: number[]): Set<string> {
 
 export type YearPart = { year: number; start: string; end: string; selectedDays: number; paidDays: number };
 
+/** Период задевает год, даже если начался или закончился в соседнем. */
+export function periodOverlapsYear(period: DateRange, year: number): boolean {
+  return period.start <= `${year}-12-31` && period.end >= `${year}-01-01`;
+}
+
 /** Оставляет Периоды, целиком попадающие в годы, для которых есть календарь. */
 export function periodsWithinYears(periods: DateRange[], years: number[]): DateRange[] {
   const known = new Set(years);
