@@ -432,10 +432,10 @@ export function VacationGrid({
       </section>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <a className="border px-3 py-1" href="/api/export/list" download>
+        <a className="border px-3 py-1" href={`/api/export/list?year=${grid.year}`} download>
           Скачать список дней
         </a>
-        <a className="border px-3 py-1" href="/api/export/csv" download>
+        <a className="border px-3 py-1" href={`/api/export/csv?year=${grid.year}`} download>
           Скачать CSV
         </a>
         <button type="button" className="border px-3 py-1" onClick={downloadJpeg}>
