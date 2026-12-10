@@ -260,6 +260,7 @@ export function VacationGrid({
   }
 
   function beginDrag(date: string, event: React.MouseEvent) {
+    if (event.button !== 0) return;
     event.preventDefault();
     const period = periodAt(date);
     const resize = (event.target as HTMLElement).dataset.resize;
@@ -351,6 +352,7 @@ export function VacationGrid({
                       data-period={period?.id}
                       data-selected={selected ? "true" : undefined}
                       data-column={weekdaySlot(month.days[0].date, dayIndex).column + 1}
+                      aria-label={`${day.dayOfMonth} ${month.month}${day.kind === "holiday" ? ", праздничный день" : day.kind === "weekend" ? ", выходной" : day.kind === "transferredDayOff" ? ", перенесённый выходной" : ""}`}
                       onMouseDown={(event) => beginDrag(day.date, event)}
                       onMouseEnter={() => extendDrag(day.date)}
                       className={`relative border p-1 text-right text-sm ${period ? "border-blue-500 bg-blue-100" : selected ? "border-blue-300 bg-blue-50" : kindClass[day.kind]}`}

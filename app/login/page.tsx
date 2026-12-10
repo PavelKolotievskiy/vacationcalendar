@@ -51,22 +51,36 @@ export default function LoginPage() {
   return (
     <main className="mx-auto max-w-sm p-8">
       <h1 className="text-2xl font-semibold">Вход</h1>
-      <div className="mt-4 flex flex-col gap-3">
-        <input
-          className="border p-2"
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder="Email"
-        />
-        <input
-          className="border p-2"
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          placeholder="Пароль"
-        />
-        <button className="border p-2" type="button" onClick={() => submit("login")}>
+      <form
+        className="mt-4 flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit("login");
+        }}
+      >
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-neutral-600">Email</span>
+          <input
+            className="border p-2"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="Email"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm text-neutral-600">Пароль</span>
+          <input
+            className="border p-2"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Пароль"
+          />
+        </label>
+        <button className="border p-2" type="submit">
           Войти
         </button>
         <button className="border p-2" type="button" onClick={() => submit("register")}>
@@ -80,7 +94,7 @@ export default function LoginPage() {
         </a>
         {error ? <p className="text-red-700">{error}</p> : null}
         {notice ? <p className="text-neutral-600">{notice}</p> : null}
-      </div>
+      </form>
     </main>
   );
 }
