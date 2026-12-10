@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { YearGrid } from "@/lib/year-grid";
+import { mondayFirstOffset, type YearGrid } from "@/lib/year-grid";
 import { yearVacationStats } from "@/lib/vacation-stats";
 import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
@@ -28,6 +28,8 @@ const kindClass: Record<string, string> = {
   holiday: "border-red-300 bg-red-50 text-red-700 font-semibold",
   transferredDayOff: "border-amber-300 bg-amber-50 text-amber-700",
 };
+
+const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 
 export function VacationGrid({
   grids,
@@ -148,11 +150,12 @@ export function VacationGrid({
     const cell = 28;
     const gap = 4;
     const labelHeight = 22;
+    const headerHeight = 18;
     const width = 7 * (cell + gap) + gap;
-    const monthHeight = 6 * (cell + gap) + labelHeight + gap;
+    const monthHeight = 6 * (cell + gap) + labelHeight + headerHeight + gap;
     const canvas = document.createElement("canvas");
     canvas.width = width * 3 + gap * 4;
-    canvas.height = monthHeight * 2 + gap * 3;
+    canvas.height = monthHeight * 4 + gap * 5;
     const context = canvas.getContext("2d");
     if (!context) return;
 
@@ -169,15 +172,24 @@ export function VacationGrid({
       context.font = "14px sans-serif";
       context.fillText(`${month.month} (рабочих ${month.workingDays})`, left, top + 14);
 
+      context.font = "11px sans-serif";
+      WEEKDAYS.forEach((weekday, weekdayIndex) => {
+        context.fillStyle = weekdayIndex >= 5 ? "#737373" : "#525252";
+        context.fillText(weekday, left + weekdayIndex * (cell + gap) + 4, top + labelHeight + 12);
+      });
+
+      const offset = mondayFirstOffset(month.days[0].date);
       month.days.forEach((day, dayIndex) => {
-        const x = left + (dayIndex % 7) * (cell + gap);
-        const y = top + labelHeight + Math.floor(dayIndex / 7) * (cell + gap);
+        const slot = offset + dayIndex;
+        const x = left + (slot % 7) * (cell + gap);
+        const y = top + labelHeight + headerHeight + Math.floor(slot / 7) * (cell + gap);
         const period = periodAt(day.date);
         context.fillStyle = period ? "#bfdbfe" : day.kind === "holiday" ? "#fee2e2" : day.kind === "weekend" ? "#f3f4f6" : "#ffffff";
         context.fillRect(x, y, cell, cell);
         context.strokeStyle = "#d4d4d4";
         context.strokeRect(x, y, cell, cell);
         context.fillStyle = "#111111";
+        context.font = "12px sans-serif";
         context.fillText(String(day.dayOfMonth), x + 4, y + 18);
       });
     });
@@ -304,6 +316,17 @@ export function VacationGrid({
               {month.month} <span className="text-neutral-500">рабочих дней: {month.workingDays}</span>
             </h3>
             <div className="mt-1 grid grid-cols-7 gap-1">
+              {WEEKDAYS.map((weekday, index) => (
+                <span
+                  key={`${month.month}-wd-${weekday}`}
+                  className={`p-1 text-center text-xs ${index >= 5 ? "text-neutral-400" : "text-neutral-500"}`}
+                >
+                  {weekday}
+                </span>
+              ))}
+              {Array.from({ length: mondayFirstOffset(month.days[0].date) }, (_, index) => (
+                <span key={`${month.month}-pad-${index}`} className="p-1" />
+              ))}
               {month.days.map((day) => {
                 const period = periodAt(day.date);
                 const selected =

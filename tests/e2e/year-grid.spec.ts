@@ -17,4 +17,27 @@ test("годовые сетки текущего и следующего год�
   await expect(page.locator('[data-day="2026-01-09"][data-kind="transferredDayOff"]')).toBeVisible();
   await expect(page.locator('[data-day="2026-01-12"][data-kind="working"]')).toBeVisible();
   await expect(page.getByText("рабочих дней: 15").first()).toBeVisible();
+
+  const jan = page.locator("div", { has: page.getByRole("heading", { name: "2026-01", exact: false }) }).first();
+  await expect(jan.getByText("Пн")).toBeVisible();
+  await expect(jan.getByText("Вс")).toBeVisible();
+
+  const day1 = jan.locator('[data-day="2026-01-01"]');
+  const day3 = jan.locator('[data-day="2026-01-03"]');
+  const day4 = jan.locator('[data-day="2026-01-04"]');
+  const thu = jan.getByText("Чт", { exact: true });
+  const sat = jan.getByText("Сб", { exact: true });
+  const sun = jan.getByText("Вс", { exact: true });
+
+  const [b1, b3, b4, bThu, bSat, bSun] = await Promise.all([
+    day1.boundingBox(),
+    day3.boundingBox(),
+    day4.boundingBox(),
+    thu.boundingBox(),
+    sat.boundingBox(),
+    sun.boundingBox(),
+  ]);
+  expect(b1 && bThu && Math.abs(b1.x - bThu.x) < 8).toBeTruthy();
+  expect(b3 && bSat && Math.abs(b3.x - bSat.x) < 8).toBeTruthy();
+  expect(b4 && bSun && Math.abs(b4.x - bSun.x) < 8).toBeTruthy();
 });

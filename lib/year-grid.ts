@@ -10,6 +10,10 @@ export type YearGrid = { year: number; holidays: string[]; additionalDaysOff: st
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
+export function mondayFirstOffset(date: string) {
+  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+
 function monthDays(year: number, month: number): string[] {
   const days: string[] = [];
   const cursor = new Date(Date.UTC(year, month - 1, 1));
