@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Pinned tool binaries downloaded by scripts/jactionlint.sh.
+    ".tool-cache/**",
   ]),
 ]);
 

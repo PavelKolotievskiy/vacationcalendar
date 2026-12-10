@@ -1,0 +1,22 @@
+# jactionlint configuration. One home for policy and accepted exceptions.
+profile: default
+
+rules:
+  # Report an exception that suppresses nothing, so ignores do not rot.
+  unused-ignore: error
+
+ignores:
+  # The OpenCode workflow must react to comments, so `issue_comment` is the only
+  # trigger that can carry a task. The finding is accepted with these guards in
+  # .github/workflows/opencode.yml:
+  #   - author_association is restricted to OWNER, MEMBER, COLLABORATOR;
+  #   - the job gets `contents: read` plus `id-token: write` only, and the agent
+  #     writes through an OpenCode App installation token, not GITHUB_TOKEN;
+  #   - the workflow never checks out or runs code from the commenting branch;
+  #   - `anomalyco/opencode/github` is pinned to a full commit SHA.
+  # Review: re-run `npm run lint:workflows -- --no-ignores` and re-check these
+  # guards before renewing the date.
+  - rule: dangerous-triggers
+    file: .github/workflows/opencode.yml
+    reason: comment-triggered OpenCode agent is the intended feature; commenter association and job permissions are gated in the job condition
+    expires: "2027-03-10"

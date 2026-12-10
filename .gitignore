@@ -43,3 +43,6 @@ next-env.d.ts
 .env
 /playwright-report/
 /test-results/
+
+# pinned local tool binaries downloaded by scripts/jactionlint.sh
+/.tool-cache/

@@ -1,0 +1,47 @@
+name: opencode
+
+# OpenCode answers comments that mention /oc or /opencode on an issue or a PR.
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions: {}
+
+# One OpenCode run per issue or pull request: a new comment on the same task
+# queues behind the running one instead of starting a second agent on it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  opencode:
+    name: OpenCode
+    # Only people who can already act on this repository may steer the agent,
+    # because the comment body becomes the prompt it follows.
+    if: |
+      (github.event.comment.author_association == 'OWNER' ||
+       github.event.comment.author_association == 'MEMBER' ||
+       github.event.comment.author_association == 'COLLABORATOR') &&
+      (contains(github.event.comment.body, '/oc') ||
+       contains(github.event.comment.body, '/opencode'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # contents: read lets checkout read the repository. id-token: write lets the
+    # action exchange an OIDC token for an OpenCode App installation token, which
+    # carries the comment and push permissions, so the job needs no write scope.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: anomalyco/opencode/github@17b79f4e0c16dcff200b0417567ed22aeb2d7166 # github-v1.2.28
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        with:
+          model: opencode/muse-ember-1.1-free
