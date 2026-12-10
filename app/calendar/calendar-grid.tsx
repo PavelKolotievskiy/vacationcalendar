@@ -45,22 +45,26 @@ export function YearTabs({
 export function MonthsGrid({
   grid,
   periods,
+  focusedDate,
   selectionStart,
   selectionEnd,
   onBeginDrag,
   onExtendDrag,
+  onFocusDay,
 }: {
   grid: YearGrid;
   periods: Period[];
+  focusedDate: string;
   selectionStart: string | null;
   selectionEnd: string | null;
   onBeginDrag: (date: string, event: React.MouseEvent) => void;
   onExtendDrag: (date: string) => void;
+  onFocusDay: (date: string) => void;
 }) {
   const periodAt = (date: string) => periods.find((period) => date >= period.start && date <= period.end);
 
   return (
-    <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-3">
+    <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-3" role="grid" aria-label={`Календарь ${grid.year} года`}>
       {grid.months.map((month) => {
         const offset = mondayFirstOffset(month.days[0].date);
         return (
@@ -96,9 +100,13 @@ export function MonthsGrid({
                     data-period={period?.id}
                     data-selected={selected ? "true" : undefined}
                     data-column={weekdaySlot(month.days[0].date, dayIndex).column + 1}
+                    role="gridcell"
+                    tabIndex={focusedDate === day.date ? 0 : -1}
+                    aria-selected={Boolean(period) || selected}
                     aria-label={`${day.dayOfMonth} ${month.month}${kindLabel[day.kind] ?? ""}`}
                     onMouseDown={(event) => onBeginDrag(day.date, event)}
                     onMouseEnter={() => onExtendDrag(day.date)}
+                    onFocus={() => onFocusDay(day.date)}
                     className={`relative border p-1 text-right text-sm ${period ? "border-blue-500 bg-blue-100" : selected ? "border-blue-300 bg-blue-50" : kindClass[day.kind]}`}
                   >
                     {isEdge ? (
