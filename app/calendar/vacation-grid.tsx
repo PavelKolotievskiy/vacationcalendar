@@ -197,12 +197,13 @@ export function VacationGrid({
   }
 
   function handleGridKeyDown(event: React.KeyboardEvent) {
-    if (!grid || !focusedDate) return;
+    const currentDay = (document.activeElement as HTMLElement | null)?.dataset.day ?? focusedDate;
+    if (!grid || !currentDay) return;
 
     const delta = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[event.key];
     if (delta !== undefined) {
       event.preventDefault();
-      const next = shiftDate(focusedDate, delta);
+      const next = shiftDate(currentDay, delta);
       if (next.slice(0, 4) !== String(grid.year)) return;
       focusDay(next);
       setDrag((current) => {
@@ -220,11 +221,11 @@ export function VacationGrid({
         void commitDrag(active);
         return;
       }
-      const period = periodAt(focusedDate);
+      const period = periodAt(currentDay);
       setDrag(
         period
           ? { start: period.start, end: period.end, periodId: period.id, moved: false }
-          : { start: focusedDate, end: focusedDate, moved: false },
+          : { start: currentDay, end: currentDay, moved: false },
       );
       return;
     }

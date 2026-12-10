@@ -15,6 +15,7 @@ test("Период можно отметить с клавиатуры", async (
   const start = `${monthKey(year, 7)}-06`;
   const end = `${monthKey(year, 7)}-09`;
   await page.locator(`[data-day="${start}"]`).focus();
+  await expect(page.locator(`[data-day="${start}"]`)).toBeFocused();
 
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowRight");
