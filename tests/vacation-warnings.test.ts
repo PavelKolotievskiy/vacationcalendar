@@ -37,6 +37,22 @@ describe("предупреждения правил ТК РФ", () => {
     expect(warnings.map((w) => w.code)).toContain("two-years-without-vacation");
   });
 
+  it("новый Пользователь не получает предупреждения за год до трудоустройства", () => {
+    const warnings = vacationWarnings(
+      { year: 2026, asOf: "2026-09-14", profile: { ...profile, employmentStart: "2026-01-01" }, periods: [], previousYearPeriods: [] },
+      loadProductionCalendar,
+    );
+    expect(warnings.map((w) => w.code)).not.toContain("two-years-without-vacation");
+  });
+
+  it("Пользователь, отработавший прошлый год целиком, предупреждается о годе без отпуска", () => {
+    const warnings = vacationWarnings(
+      { year: 2026, asOf: "2026-09-14", profile: { ...profile, employmentStart: "2024-03-15" }, periods: [], previousYearPeriods: [] },
+      loadProductionCalendar,
+    );
+    expect(warnings.map((w) => w.code)).toContain("two-years-without-vacation");
+  });
+
   it("напоминание о выплате не позднее чем за 3 дня до начала", () => {
     const warnings = vacationWarnings(
       { year: 2026, asOf: "2026-09-14", profile, periods: [{ start: "2026-10-01", end: "2026-10-14" }] },

@@ -54,7 +54,9 @@ export function vacationWarnings(input: WarningInput, calendars: CalendarLookup)
     }
   }
 
-  if (input.previousYearPeriods !== undefined && input.previousYearPeriods.length === 0) {
+  const previousYearStart = `${input.year - 1}-01-01`;
+  const workedThroughPreviousYear = input.profile.employmentStart <= previousYearStart;
+  if (workedThroughPreviousYear && input.previousYearPeriods !== undefined && input.previousYearPeriods.length === 0) {
     warnings.push({
       code: "two-years-without-vacation",
       message: `В ${input.year - 1} году нет ни одного периода отпуска: два года без отпуска запрещены`,

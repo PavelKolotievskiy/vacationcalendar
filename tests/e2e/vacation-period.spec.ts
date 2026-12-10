@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { calendarFor, currentYear, monthKey } from "./support/calendar";
 
 async function dragDays(page: import("@playwright/test").Page, from: string, to: string) {
   await page.locator(`[data-day="${from}"]`).hover();
@@ -16,25 +17,35 @@ async function signIn(page: import("@playwright/test").Page) {
 }
 
 test("drag отмечает Период отпуска, он переживает перезагрузку", async ({ page }) => {
+  const year = currentYear();
+  test.skip(!calendarFor(year), `нет данных календаря на ${year} год`);
+
   await signIn(page);
   await page.goto("/calendar");
 
-  await dragDays(page, "2026-07-06", "2026-07-12");
+  const start = `${monthKey(year, 7)}-06`;
+  const end = `${monthKey(year, 7)}-12`;
+  await dragDays(page, start, end);
 
-  await expect(page.locator('[data-day="2026-07-06"][data-period]')).toBeVisible();
-  await expect(page.locator('[data-day="2026-07-09"][data-period]')).toBeVisible();
+  await expect(page.locator(`[data-day="${start}"][data-period]`)).toBeVisible();
+  await expect(page.locator(`[data-day="${monthKey(year, 7)}-09"][data-period]`)).toBeVisible();
 
   await page.reload();
-  await expect(page.locator('[data-day="2026-07-12"][data-period]')).toBeVisible();
+  await expect(page.locator(`[data-day="${end}"][data-period]`)).toBeVisible();
 });
 
 test("клик по Периоду удаляет его", async ({ page }) => {
+  const year = currentYear();
+  test.skip(!calendarFor(year), `нет данных календаря на ${year} год`);
+
   await signIn(page);
   await page.goto("/calendar");
 
-  await dragDays(page, "2026-09-01", "2026-09-05");
-  await expect(page.locator('[data-day="2026-09-03"][data-period]')).toBeVisible();
+  const start = `${monthKey(year, 9)}-01`;
+  const end = `${monthKey(year, 9)}-05`;
+  await dragDays(page, start, end);
+  await expect(page.locator(`[data-day="${monthKey(year, 9)}-03"][data-period]`)).toBeVisible();
 
-  await page.locator('[data-day="2026-09-03"]').click();
-  await expect(page.locator('[data-day="2026-09-03"]')).not.toHaveAttribute("data-period");
+  await page.locator(`[data-day="${monthKey(year, 9)}-03"]`).click();
+  await expect(page.locator(`[data-day="${monthKey(year, 9)}-03"]`)).not.toHaveAttribute("data-period");
 });

@@ -1,9 +1,11 @@
 import { db } from "./db";
 import { ensureEmploymentProfile } from "./employment-profile";
+import { parsePeriodInput, PeriodOverlapError, type PeriodInput } from "./period-input";
 
-export type PeriodInput = { start: string; end: string };
+export type { PeriodInput };
 
-const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
+/** Запрошенный Период не найден или принадлежит другому Пользователю: ответ 404. */
+export class PeriodNotFoundError extends Error {}
 
 async function profileIdFor(userId: string) {
   const profile = await ensureEmploymentProfile(userId, new Date().toISOString().slice(0, 10));
@@ -22,23 +24,26 @@ export async function listVacationPeriods(userId: string) {
 
 export async function createVacationPeriod(userId: string, input: PeriodInput) {
   const profileId = await profileIdFor(userId);
-  const start = toDate(input.start);
-  const end = toDate(input.end);
-  if (start > end) throw new Error("Дата начала позже даты окончания");
-  if (await overlaps(profileId, start, end)) throw new Error("Периоды отпуска не должны пересекаться");
+  const { start, end } = parsePeriodInput(input);
+  if (await overlaps(profileId, start, end)) throw new PeriodOverlapError("Периоды отпуска не должны пересекаться");
   return db.vacationPeriod.create({ data: { profileId, startDate: start, endDate: end } });
 }
 
 export async function updateVacationPeriod(userId: string, periodId: string, input: PeriodInput) {
   const profileId = await profileIdFor(userId);
-  const start = toDate(input.start);
-  const end = toDate(input.end);
-  if (start > end) throw new Error("Дата начала позже даты окончания");
-  if (await overlaps(profileId, start, end, periodId)) throw new Error("Периоды отпуска не должны пересекаться");
-  return db.vacationPeriod.update({ where: { id: periodId, profileId }, data: { startDate: start, endDate: end } });
+  const { start, end } = parsePeriodInput(input);
+  if (await overlaps(profileId, start, end, periodId)) throw new PeriodOverlapError("Периоды отпуска не должны пересекаться");
+  const updated = await db.vacationPeriod.updateMany({
+    where: { id: periodId, profileId },
+    data: { startDate: start, endDate: end },
+  });
+  if (updated.count === 0) throw new PeriodNotFoundError("Период не найден");
+  return db.vacationPeriod.findUniqueOrThrow({ where: { id: periodId } });
 }
 
 export async function deleteVacationPeriod(userId: string, periodId: string) {
   const profileId = await profileIdFor(userId);
-  return db.vacationPeriod.delete({ where: { id: periodId, profileId } });
+  const deleted = await db.vacationPeriod.deleteMany({ where: { id: periodId, profileId } });
+  if (deleted.count === 0) throw new PeriodNotFoundError("Период не найден");
+  return deleted;
 }

@@ -1,6 +1,18 @@
 import { expect, test } from "@playwright/test";
+import { buildYearGrid } from "../../lib/year-grid";
+import { loadProductionCalendar } from "../../lib/production-calendar";
+import { rankMonths, type MonthEconomics } from "../../lib/month-economics";
+import { formatRub } from "../../lib/money-format";
+import { calendarFor, currentYear } from "./support/calendar";
 
 test("шкала невыгодных месяцев показывает худший месяц и потерю", async ({ page }) => {
+  const year = currentYear();
+  const calendar = calendarFor(year);
+  test.skip(!calendar, `нет данных календаря на ${year} год`);
+
+  const grid = buildYearGrid(loadProductionCalendar(year));
+  const worst: MonthEconomics = rankMonths({ salary: 100_000, months: grid.months, holidays: calendar!.holidays })[0];
+
   await page.goto("/login");
   await page.getByPlaceholder("Email").fill(`pavel-${Date.now()}@example.com`);
   await page.getByPlaceholder("Пароль").fill("s3cret-pass");
@@ -9,7 +21,6 @@ test("шкала невыгодных месяцев показывает худ
   await page.goto("/calendar");
 
   await page.getByPlaceholder("Оклад, ₽").fill("100000");
-  await expect(page.getByText("Худший месяц 2026-01")).toBeVisible();
-  await expect(page.locator('[data-month="2026-01"]')).toBeVisible();
-  await expect(page.locator('[data-month="2026-01"]')).toContainText("потеря: 24 914,66 ₽");
+  await expect(page.getByText(`Худший месяц ${worst.month}`)).toBeVisible();
+  await expect(page.locator(`[data-month="${worst.month}"]`)).toContainText(`потеря: ${formatRub(worst.loss)}`);
 });

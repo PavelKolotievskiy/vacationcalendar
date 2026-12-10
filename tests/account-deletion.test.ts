@@ -14,7 +14,7 @@ afterEach(async () => {
 describe("удаление аккаунта", () => {
   it("удаляет Пользователя, профиль, Периоды и сессии", async () => {
     const user = await createUser("pavel@example.com", "s3cret-pass");
-    await ensureEmploymentProfile(user.id, "2026-09-14");
+    const profile = await ensureEmploymentProfile(user.id, "2026-09-14");
     await createVacationPeriod(user.id, { start: "2026-07-01", end: "2026-07-14" });
     await db.session.create({ data: { id: "session-1", userId: user.id, expiresAt: new Date("2099-01-01") } });
 
@@ -22,7 +22,7 @@ describe("удаление аккаунта", () => {
 
     expect(await db.user.count({ where: { id: user.id } })).toBe(0);
     expect(await db.employmentProfile.count({ where: { userId: user.id } })).toBe(0);
-    expect(await db.vacationPeriod.count({ where: { profileId: user.id } })).toBe(0);
+    expect(await db.vacationPeriod.count({ where: { profileId: profile.id } })).toBe(0);
     expect(await db.session.count({ where: { userId: user.id } })).toBe(0);
     expect(await db.passwordReset.count({ where: { userId: user.id } })).toBe(0);
   });

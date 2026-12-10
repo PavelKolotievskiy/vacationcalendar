@@ -15,7 +15,9 @@ describe("сброс пароля по email", () => {
     const sent: string[] = [];
     const result = await requestPasswordReset({
       email: "pavel@example.com",
-      sendEmail: async (to, link) => sent.push(`${to} ${link}`),
+      sendEmail: async (to, link) => {
+        sent.push(`${to} ${link}`);
+      },
     });
 
     expect(result).not.toBeNull();
@@ -47,7 +49,9 @@ describe("сброс пароля по email", () => {
     const sent: string[] = [];
     const unknown = await requestPasswordReset({
       email: "ghost@example.com",
-      sendEmail: async (to) => sent.push(to),
+      sendEmail: async (to) => {
+        sent.push(to);
+      },
     });
     expect(unknown).toBeNull();
     expect(sent).toHaveLength(0);

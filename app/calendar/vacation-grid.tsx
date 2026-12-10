@@ -1,54 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { YearGrid } from "@/lib/year-grid";
+import { periodOverlapsYear, periodsWithinYears } from "@/lib/vacation-calc";
 import { yearVacationStats } from "@/lib/vacation-stats";
-import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
-import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
-import { rankMonths } from "@/lib/month-economics";
-import { jsPDF } from "jspdf";
+import { vacationWarnings } from "@/lib/vacation-warnings";
+import { AccountPanel } from "./account-panel";
+import { MonthsGrid, YearTabs } from "./calendar-grid";
+import { ExportPanel } from "./export-panel";
+import { MoneyPanel } from "./money-panel";
+import { YearStatsPanel } from "./year-stats-panel";
+import type { CalendarSource, Period, Profile } from "./types";
 
-type Period = { id: string; start: string; end: string };
-
-export type CalendarSource = { year: number; holidays: string[]; additionalDaysOff: string[] };
-
-type Profile = { employmentStart: string; mainVacationDays: number; asOf: string };
+export type { CalendarSource } from "./types";
 
 type Drag = { start: string; end: string; periodId?: string; edge?: "start" | "end"; moved: boolean };
 
-const formatRub = (value: number) =>
-  `${value
-    .toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    .replace(/\u00a0/g, " ")} ₽`;
-
-const kindClass: Record<string, string> = {
-  working: "border-neutral-300 bg-white",
-  weekend: "border-neutral-200 bg-neutral-100 text-neutral-400",
-  holiday: "border-red-300 bg-red-50 text-red-700 font-semibold",
-  transferredDayOff: "border-amber-300 bg-amber-50 text-amber-700",
+const shiftDate = (date: string, days: number) => {
+  const shifted = new Date(`${date}T00:00:00Z`);
+  shifted.setUTCDate(shifted.getUTCDate() + days);
+  return shifted.toISOString().slice(0, 10);
 };
 
 export function VacationGrid({
   grids,
   calendars,
   initialPeriods,
-  initialWarnings,
   profile,
 }: {
   grids: YearGrid[];
   calendars: CalendarSource[];
   initialPeriods: Period[];
-  initialWarnings: VacationWarning[];
   profile: Profile;
 }) {
   const [year, setYear] = useState(grids[0]?.year ?? 0);
   const [periods, setPeriods] = useState<Period[]>(initialPeriods);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [error, setError] = useState("");
-  const [warnings, setWarnings] = useState<VacationWarning[]>(initialWarnings);
   const [salary, setSalary] = useState("");
-  const router = useRouter();
+  const [focusedDate, setFocusedDate] = useState(() => (grids[0] ? `${grids[0].year}-01-01` : ""));
+  const gridRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/periods")
@@ -69,152 +60,82 @@ export function VacationGrid({
 
   const warningsFor = useCallback(
     (nextPeriods: Period[], activeYear: number) => {
-    const inYear = (candidateYear: number) =>
-      nextPeriods
-        .filter((period) => Number(period.start.slice(0, 4)) === candidateYear)
-        .map((period) => ({ start: period.start, end: period.end }));
+      const counted = periodsWithinYears(
+        nextPeriods.map((period) => ({ start: period.start, end: period.end })),
+        calendars.map((calendar) => calendar.year),
+      );
+      const inYear = (candidateYear: number) =>
+        counted
+          .filter((period) => periodOverlapsYear(period, candidateYear))
+          .map((period) => ({ start: period.start, end: period.end }));
 
-    return vacationWarnings(
-      {
-        year: activeYear,
-        asOf: profile.asOf,
-        profile: { employmentStart: profile.employmentStart, mainVacationDays: profile.mainVacationDays },
-        periods: inYear(activeYear),
-        previousYearPeriods: inYear(activeYear - 1),
-      },
-      lookupCalendar,
+      return vacationWarnings(
+        {
+          year: activeYear,
+          asOf: profile.asOf,
+          profile: { employmentStart: profile.employmentStart, mainVacationDays: profile.mainVacationDays },
+          periods: inYear(activeYear),
+          previousYearPeriods: inYear(activeYear - 1),
+        },
+        lookupCalendar,
+      );
+    },
+    [calendars, lookupCalendar, profile],
+  );
+
+  const warnings = useMemo(() => warningsFor(periods, year), [warningsFor, periods, year]);
+
+  const commitDrag = useCallback(async (activeDrag: Drag) => {
+    if (activeDrag.periodId && !activeDrag.edge && !activeDrag.moved) {
+      const response = await fetch(`/api/periods/${activeDrag.periodId}`, { method: "DELETE" });
+      if (response.ok) {
+        setPeriods((current) => current.filter((period) => period.id !== activeDrag.periodId));
+      }
+      setDrag(null);
+      return;
+    }
+
+    const ordered =
+      activeDrag.start <= activeDrag.end
+        ? { start: activeDrag.start, end: activeDrag.end }
+        : { start: activeDrag.end, end: activeDrag.start };
+    const response = activeDrag.periodId
+      ? await fetch(`/api/periods/${activeDrag.periodId}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(ordered),
+        })
+      : await fetch("/api/periods", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(ordered),
+        });
+
+    const body = (await response.json()) as Period | { error?: string };
+    if (!response.ok) {
+      setError("error" in body ? body.error ?? "" : "Не удалось сохранить");
+      setDrag(null);
+      return;
+    }
+
+    const saved = body as Period;
+    setError("");
+    setPeriods((current) =>
+      activeDrag.periodId ? current.map((period) => (period.id === activeDrag.periodId ? saved : period)) : [...current, saved],
     );
-    },
-    [lookupCalendar, profile],
-  );
-
-  const applyPeriods = useCallback(
-    (next: Period[], activeYear: number) => {
-      setPeriods(next);
-      setWarnings(warningsFor(next, activeYear));
-    },
-    [warningsFor],
-  );
+    setDrag(null);
+  }, []);
 
   useEffect(() => {
     if (!drag || !grid) return;
-
-    async function finish() {
-      if (drag.periodId && !drag.edge && !drag.moved) {
-        const response = await fetch(`/api/periods/${drag.periodId}`, { method: "DELETE" });
-        if (response.ok) {
-          applyPeriods(
-            periods.filter((period) => period.id !== drag.periodId),
-            grid.year,
-          );
-        }
-        setDrag(null);
-        return;
-      }
-
-      const ordered = drag.start <= drag.end ? { start: drag.start, end: drag.end } : { start: drag.end, end: drag.start };
-      const response = drag.periodId
-        ? await fetch(`/api/periods/${drag.periodId}`, {
-            method: "PUT",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(ordered),
-          })
-        : await fetch("/api/periods", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(ordered),
-          });
-
-      const body = (await response.json()) as Period | { error?: string };
-      if (!response.ok) {
-        setError("error" in body ? body.error ?? "" : "Не удалось сохранить");
-        setDrag(null);
-        return;
-      }
-
-      setError("");
-      applyPeriods(
-        drag.periodId ? periods.map((period) => (period.id === drag.periodId ? body : period)) : [...periods, body],
-        grid.year,
-      );
-      setDrag(null);
-    }
+    const activeDrag = drag;
+    const finish = () => {
+      void commitDrag(activeDrag);
+    };
 
     window.addEventListener("mouseup", finish, { once: true });
     return () => window.removeEventListener("mouseup", finish);
-  }, [drag, periods, grid, warningsFor, applyPeriods]);
-
-  function downloadJpeg() {
-    const cell = 28;
-    const gap = 4;
-    const labelHeight = 22;
-    const width = 7 * (cell + gap) + gap;
-    const monthHeight = 6 * (cell + gap) + labelHeight + gap;
-    const canvas = document.createElement("canvas");
-    canvas.width = width * 3 + gap * 4;
-    canvas.height = monthHeight * 2 + gap * 3;
-    const context = canvas.getContext("2d");
-    if (!context) return;
-
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-
-    grid.months.forEach((month, index) => {
-      const column = index % 3;
-      const row = Math.floor(index / 3);
-      const left = gap + column * (width + gap);
-      const top = gap + row * (monthHeight + gap);
-
-      context.fillStyle = "#111111";
-      context.font = "14px sans-serif";
-      context.fillText(`${month.month} (рабочих ${month.workingDays})`, left, top + 14);
-
-      month.days.forEach((day, dayIndex) => {
-        const x = left + (dayIndex % 7) * (cell + gap);
-        const y = top + labelHeight + Math.floor(dayIndex / 7) * (cell + gap);
-        const period = periodAt(day.date);
-        context.fillStyle = period ? "#bfdbfe" : day.kind === "holiday" ? "#fee2e2" : day.kind === "weekend" ? "#f3f4f6" : "#ffffff";
-        context.fillRect(x, y, cell, cell);
-        context.strokeStyle = "#d4d4d4";
-        context.strokeRect(x, y, cell, cell);
-        context.fillStyle = "#111111";
-        context.fillText(String(day.dayOfMonth), x + 4, y + 18);
-      });
-    });
-
-    const link = document.createElement("a");
-    link.href = canvas.toDataURL("image/jpeg", 0.9);
-    link.download = `vacations-${grid.year}.jpg`;
-    link.click();
-  }
-
-  function downloadPdf() {
-    const lines = [
-      `Календарь отпусков ${grid.year} год`,
-      ...stats.periods.map(
-        (period) =>
-          `${period.start} - ${period.end}: выделено ${period.selectedDays}, оплачивается ${period.paidDays}${
-            salaryValue ? `, отпускные ${formatRub(vacationPay({ salary: salaryValue, paidDays: period.paidDays }))}` : ""
-          }`,
-      ),
-      salaryValue ? `Всего отпускных: ${formatRub(vacationPay({ salary: salaryValue, paidDays: stats.paidDays }))}` : "Суммы не включены: оклад не введён",
-    ];
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 900;
-    canvas.height = 60 + lines.length * 28;
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = "#111111";
-    context.font = "18px sans-serif";
-    lines.forEach((line, index) => context.fillText(line, 24, 44 + index * 28));
-
-    const pdf = new jsPDF({ unit: "pt", format: "a4" });
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 24, 24, 540, (canvas.height * 540) / canvas.width);
-    pdf.save(salaryValue ? `vacations-${grid.year}-with-sums.pdf` : `vacations-${grid.year}.pdf`);
-  }
+  }, [drag, grid, commitDrag]);
 
   if (!grid) return null;
 
@@ -222,14 +143,15 @@ export function VacationGrid({
   const salaryError =
     salary !== "" && (!Number.isFinite(salaryValue) || salaryValue <= 0) ? "Оклад должен быть положительным числом" : "";
 
-  const monthRanking = salaryValue
-    ? rankMonths({ salary: salaryValue, months: grid.months, holidays: lookupCalendar(grid.year).holidays })
-    : [];
-
-  const stats = yearVacationStats(
-    { year: grid.year, periods: periods.map((period) => ({ start: period.start, end: period.end })) },
-    lookupCalendar,
+  const countedPeriods = periodsWithinYears(
+    periods.map((period) => ({ start: period.start, end: period.end })),
+    calendars.map((calendar) => calendar.year),
   );
+
+  const stats = yearVacationStats({ year: grid.year, periods: countedPeriods }, lookupCalendar);
+
+  const selectionStart = drag ? (drag.start < drag.end ? drag.start : drag.end) : null;
+  const selectionEnd = drag ? (drag.start < drag.end ? drag.end : drag.start) : null;
 
   const selectionHint = (() => {
     if (!drag) return "";
@@ -243,11 +165,10 @@ export function VacationGrid({
     return `из ${days.length} выделенных дней ${days.length - holidays.length} оплачиваются: ${holidays.join(", ")} праздничные`;
   })();
 
-  function periodAt(date: string) {
-    return periods.find((period) => date >= period.start && date <= period.end);
-  }
+  const periodAt = (date: string) => periods.find((period) => date >= period.start && date <= period.end);
 
   function beginDrag(date: string, event: React.MouseEvent) {
+    if (event.button !== 0) return;
     event.preventDefault();
     const period = periodAt(date);
     const resize = (event.target as HTMLElement).dataset.resize;
@@ -270,22 +191,66 @@ export function VacationGrid({
     });
   }
 
+  function focusDay(date: string) {
+    setFocusedDate(date);
+    gridRef.current?.querySelector<HTMLElement>(`[data-day="${date}"]`)?.focus();
+  }
+
+  function handleGridKeyDown(event: React.KeyboardEvent) {
+    const currentDay = (document.activeElement as HTMLElement | null)?.dataset.day ?? focusedDate;
+    if (!grid || !currentDay) return;
+
+    const delta = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[event.key];
+    if (delta !== undefined) {
+      event.preventDefault();
+      const next = shiftDate(currentDay, delta);
+      if (next.slice(0, 4) !== String(grid.year)) return;
+      focusDay(next);
+      setDrag((current) => {
+        if (!current || (current.periodId && !current.edge)) return current;
+        return current.edge === "start" ? { ...current, start: next, moved: true } : { ...current, end: next, moved: true };
+      });
+      return;
+    }
+
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (drag) {
+        const active = drag;
+        setDrag(null);
+        void commitDrag(active);
+        return;
+      }
+      const period = periodAt(currentDay);
+      setDrag(
+        period
+          ? { start: period.start, end: period.end, periodId: period.id, moved: false }
+          : { start: currentDay, end: currentDay, moved: false },
+      );
+      return;
+    }
+
+    if (event.key === "Escape") setDrag(null);
+  }
+
   return (
     <section className="mt-4 select-none">
-      <div className="flex gap-2">
-        {grids.map((candidate) => (
-          <button
-            key={candidate.year}
-            type="button"
-            className={`border px-3 py-1 ${candidate.year === grid.year ? "bg-neutral-900 text-white" : ""}`}
-            onClick={() => setYear(candidate.year)}
-          >
-            {candidate.year}
-          </button>
-        ))}
-      </div>
+      <YearTabs
+        grids={grids}
+        activeYear={grid.year}
+        onSelectYear={(next) => {
+          setYear(next);
+          setFocusedDate(`${next}-01-01`);
+        }}
+      />
 
       {error ? <p className="mt-3 border border-red-300 bg-red-50 p-2 text-red-700">{error}</p> : null}
+
+      {countedPeriods.length < periods.length ? (
+        <p className="mt-3 border border-amber-300 bg-amber-50 p-2 text-amber-800">
+          Часть Периодов выходит за пределы доступных лет и не участвует в расчётах.
+        </p>
+      ) : null}
 
       {warnings.length > 0 ? (
         <ul className="mt-3 space-y-1">
@@ -297,150 +262,34 @@ export function VacationGrid({
         </ul>
       ) : null}
 
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-        {grid.months.map((month) => (
-          <div key={month.month}>
-            <h3 className="font-medium">
-              {month.month} <span className="text-neutral-500">рабочих дней: {month.workingDays}</span>
-            </h3>
-            <div className="mt-1 grid grid-cols-7 gap-1">
-              {month.days.map((day) => {
-                const period = periodAt(day.date);
-                const selected =
-                  drag && day.date >= Math.min(drag.start, drag.end) && day.date <= Math.max(drag.start, drag.end);
-                const isEdge = period && (day.date === period.start || day.date === period.end);
-                return (
-                  <span
-                    key={day.date}
-                    data-day={day.date}
-                    data-kind={day.kind}
-                    data-period={period?.id}
-                    onMouseDown={(event) => beginDrag(day.date, event)}
-                    onMouseEnter={() => extendDrag(day.date)}
-                    className={`relative border p-1 text-right text-sm ${period ? "border-blue-500 bg-blue-100" : selected ? "border-blue-300 bg-blue-50" : kindClass[day.kind]}`}
-                  >
-                    {isEdge ? (
-                      <span
-                        data-resize={day.date === period.start ? "start" : "end"}
-                        className="absolute left-0 top-0 h-full w-1 cursor-col-resize"
-                      />
-                    ) : null}
-                    {day.dayOfMonth}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+      <div ref={gridRef} onKeyDown={handleGridKeyDown}>
+        <MonthsGrid
+          grid={grid}
+          periods={periods}
+          focusedDate={focusedDate}
+          selectionStart={selectionStart}
+          selectionEnd={selectionEnd}
+          onBeginDrag={beginDrag}
+          onExtendDrag={extendDrag}
+          onFocusDay={setFocusedDate}
+        />
       </div>
 
-      <section className="mt-4 border p-3">
-        <h2 className="font-medium">Статистика {grid.year} года</h2>
-        <p className="mt-1">{`Выделено ${stats.selectedDays} дней, оплачивается ${stats.paidDays}`}</p>
-        {stats.periods.length > 0 ? (
-          <ul className="mt-2 space-y-1 text-sm">
-            {stats.periods.map((period) => (
-              <li key={`${period.start}-${period.end}`}>
-                {`${period.start} — ${period.end}: выделено ${period.selectedDays}, оплачивается ${period.paidDays}${
-                  period.holidaysInside > 0 ? `, праздничных дней внутри ${period.holidaysInside}` : ""
-                }`}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm text-neutral-600">Периодов отпуска пока нет.</p>
-        )}
-        {selectionHint ? <p className="mt-2 text-sm text-blue-700">{selectionHint}</p> : null}
-      </section>
+      <YearStatsPanel grid={grid} stats={stats} selectionHint={selectionHint} />
 
-      <section className="mt-4 border p-3">
-        <h2 className="font-medium">Оклад</h2>
-        <p className="mt-1 text-sm text-neutral-600">
-          Введи месячный оклад, чтобы увидеть отпускные. Он остаётся в этом браузере и никуда не отправляется.
-        </p>
-        <div className="mt-2 flex items-center gap-3">
-          <input
-            className="border p-2 w-40"
-            type="number"
-            min={1}
-            value={salary}
-            onChange={(event) => setSalary(event.target.value)}
-            placeholder="Оклад, ₽"
-            data-salary
-          />
-          <span className="text-sm text-neutral-600">
-            {salaryError || (salaryValue ? `средний дневной заработок ${formatRub(averageDailyEarnings(salaryValue))}` : "")}
-          </span>
-        </div>
-        {salaryValue ? (
-          <ul className="mt-2 space-y-1 text-sm">
-            <li>{`Потеря при отпуске в месяце (оклад минус отпускные за те же дни), от худшего месяца к лучшему:`}</li>
-            {stats.periods.map((period) => (
-              <li key={`pay-${period.start}-${period.end}`}>
-                {`${period.start} — ${period.end}: отпускные ${formatRub(vacationPay({ salary: salaryValue, paidDays: period.paidDays }))}`}
-              </li>
-            ))}
-            <li>{`Всего отпускных: ${formatRub(vacationPay({ salary: salaryValue, paidDays: stats.paidDays }))}`}</li>
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm text-neutral-600">Без оклада денежные расчёты не показываются.</p>
-        )}
-        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
-          {monthRanking.map((economics, index) => (
-                <div
-                  key={economics.month}
-                  data-month={economics.month}
-                  className={`border p-2 text-sm ${index === 0 ? "border-red-400 bg-red-50" : index >= 9 ? "border-green-400 bg-green-50" : "border-neutral-200"}`}
-                >
-                  <div className="font-medium">{economics.month}</div>
-                  <div>{`рабочих дней: ${economics.workingDays}`}</div>
-                  <div>{`стоимость рабочего дня: ${formatRub(economics.costOfWorkingDay)}`}</div>
-                  <div>{`потеря: ${formatRub(economics.loss)}`}</div>
-                </div>
-              ))}
-        </div>
-        {salaryValue ? (
-          <p className="mt-2 text-sm text-neutral-600">
-            Худший месяц {monthRanking[0]?.month}: потеря {formatRub(monthRanking[0]?.loss ?? 0)}. Суммы до налога; после НДФЛ 13% примерно {formatRub((monthRanking[0]?.loss ?? 0) * 0.87)}. Метод: стоимость рабочего дня = Оклад / рабочие дни месяца, отпускные = Оклад / 29,3 на оплачиваемые дни.
-          </p>
-        ) : null}
-      </section>
+      <MoneyPanel
+        salary={salary}
+        onSalaryChange={setSalary}
+        salaryValue={salaryValue}
+        salaryError={salaryError}
+        stats={stats}
+        grid={grid}
+        holidays={lookupCalendar(grid.year).holidays}
+      />
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <a className="border px-3 py-1" href="/api/export/list" download>
-          Скачать список дней
-        </a>
-        <a className="border px-3 py-1" href="/api/export/csv" download>
-          Скачать CSV
-        </a>
-        <button type="button" className="border px-3 py-1" onClick={downloadJpeg}>
-          Скачать JPEG
-        </button>
-        <button type="button" className="border px-3 py-1" onClick={downloadPdf}>
-          {salaryValue ? "Скачать PDF с суммами" : "Скачать PDF без сумм"}
-        </button>
-      </div>
+      <ExportPanel grid={grid} periods={periods} stats={stats} salaryValue={salaryValue} />
 
-      <section className="mt-4 border border-red-200 p-3">
-        <h2 className="font-medium text-red-700">Удаление аккаунта</h2>
-        <p className="mt-1 text-sm text-neutral-600">
-          Удалит Пользователя, профиль, Периоды отпуска и сессии. Отменить нельзя.
-        </p>
-        <button
-          type="button"
-          className="mt-2 border border-red-400 bg-red-50 px-3 py-1 text-red-700"
-          onClick={async () => {
-            const response = await fetch("/api/account", {
-              method: "DELETE",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ confirm: window.confirm("Удалить аккаунт со всеми данными?") ? "DELETE" : "" }),
-            });
-            if (response.ok) router.push("/login");
-          }}
-        >
-          Удалить аккаунт
-        </button>
-      </section>
+      <AccountPanel />
 
       <p className="mt-3 text-sm text-neutral-600">
         Перетащи по дням, чтобы отметить отпуск. Клик по отмеченному удаляет его, тяга за синюю грань меняет границу.

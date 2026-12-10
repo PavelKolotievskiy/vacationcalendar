@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/current-user";
+import { InvalidPeriodInputError, PeriodOverlapError } from "@/lib/period-input";
 import { createVacationPeriod, listVacationPeriods } from "@/lib/vacation-periods";
 
 export async function GET() {
@@ -18,8 +19,10 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Нужен вход" }, { status: 401 });
-  const { start, end } = (await request.json()) as { start?: string; end?: string };
+
+  const { start, end } = (await request.json().catch(() => ({}))) as { start?: string; end?: string };
   if (!start || !end) return NextResponse.json({ error: "Нужны даты начала и окончания" }, { status: 400 });
+
   try {
     const period = await createVacationPeriod(user.id, { start, end });
     return NextResponse.json(
@@ -27,6 +30,12 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Не удалось создать период" }, { status: 409 });
+    if (error instanceof InvalidPeriodInputError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (error instanceof PeriodOverlapError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Не удалось создать период" }, { status: 500 });
   }
 }

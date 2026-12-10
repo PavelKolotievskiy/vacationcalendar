@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadProductionCalendar } from "../lib/production-calendar";
-import { buildYearGrid } from "../lib/year-grid";
+import { buildYearGrid, mondayFirstOffset } from "../lib/year-grid";
 
 describe("годовая сетка", () => {
   const grid = buildYearGrid(loadProductionCalendar(2026));
@@ -20,5 +20,12 @@ describe("годовая сетка", () => {
     expect(kindOf("2026-01-09")).toBe("transferredDayOff");
     expect(kindOf("2026-01-12")).toBe("working");
     expect(january.workingDays).toBe(15);
+  });
+
+  it("смещает 1-е число от понедельника: Пн → 0, Вс → 6", () => {
+    expect(mondayFirstOffset("2026-03-02")).toBe(0); // понедельник
+    expect(mondayFirstOffset("2026-01-01")).toBe(3); // четверг
+    expect(mondayFirstOffset("2026-08-01")).toBe(5); // суббота
+    expect(mondayFirstOffset("2026-11-01")).toBe(6); // воскресенье
   });
 });

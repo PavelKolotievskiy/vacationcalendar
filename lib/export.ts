@@ -4,9 +4,29 @@ import type { YearGrid } from "./year-grid";
 
 type ExportInput = { year: number; periods: DateRange[] };
 
+/** Обрезает Периоды до запрошенного года: через границу года экспорт идёт фрагментами. */
+export function periodsInYear(periods: DateRange[], year: number): DateRange[] {
+  const firstDay = `${year}-01-01`;
+  const lastDay = `${year}-12-31`;
+  return periods
+    .map((period) => ({
+      start: period.start < firstDay ? firstDay : period.start,
+      end: period.end > lastDay ? lastDay : period.end,
+    }))
+    .filter((period) => period.start <= period.end);
+}
+
+/** Год из `?year=`: `null`, если параметр не число или вне разумных границ. */
+export function exportYearParam(value: string | null, fallback: number): number | null {
+  if (value === null || value.trim() === "") return fallback;
+  const year = Number(value);
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) return null;
+  return year;
+}
+
 function statsFor(input: ExportInput, grid: YearGrid) {
   return yearVacationStats(
-    { year: input.year, periods: input.periods },
+    { year: input.year, periods: periodsInYear(input.periods, input.year) },
     (year) => {
       if (year !== grid.year) throw new Error(`Нет данных календаря на ${year} год`);
       return { year: grid.year, holidays: grid.holidays };

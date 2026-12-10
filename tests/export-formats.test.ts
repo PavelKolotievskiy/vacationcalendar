@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadProductionCalendar } from "../lib/production-calendar";
 import { buildYearGrid } from "../lib/year-grid";
-import { periodListCsv, periodListText } from "../lib/export";
+import { exportYearParam, periodListCsv, periodListText } from "../lib/export";
 
 const grid2026 = buildYearGrid(loadProductionCalendar(2026));
 const periods = [
@@ -26,5 +26,31 @@ describe("экспорт без денег", () => {
   it("ни один формат не содержит денежных сумм", () => {
     expect(periodListText({ year: 2026, periods }, grid2026)).not.toMatch(/salary|оклад/i);
     expect(periodListCsv({ year: 2026, periods }, grid2026)).not.toMatch(/salary|оклад/i);
+  });
+
+  it("Период через границу года экспортируется фрагментом своего года", () => {
+    const grid2027 = buildYearGrid(loadProductionCalendar(2027));
+    const crossYear = [{ start: "2026-12-24", end: "2027-01-12" }];
+
+    expect(periodListText({ year: 2026, periods: crossYear }, grid2026)).toContain(
+      "2026-12-24 - 2026-12-31: выделено 8, оплачивается 8",
+    );
+    expect(periodListText({ year: 2027, periods: crossYear }, grid2027)).toContain(
+      "2027-01-01 - 2027-01-12: выделено 12, оплачивается 4",
+    );
+  });
+
+  it("Периоды других лет в экспорт года не попадают", () => {
+    const text = periodListText({ year: 2026, periods: [{ start: "2027-07-01", end: "2027-07-14" }] }, grid2026);
+    expect(text).toContain("Всего: выделено 0, оплачивается 0");
+  });
+
+  it("год из query: пусто — текущий, мусор — null", () => {
+    expect(exportYearParam(null, 2026)).toBe(2026);
+    expect(exportYearParam("", 2026)).toBe(2026);
+    expect(exportYearParam("2027", 2026)).toBe(2027);
+    expect(exportYearParam("abc", 2026)).toBeNull();
+    expect(exportYearParam("1999", 2026)).toBeNull();
+    expect(exportYearParam("2026.5", 2026)).toBeNull();
   });
 });

@@ -6,6 +6,9 @@ export const sendEmail: SendEmail = async (to, link) => {
   const resetLink = `${baseUrl}${link}`;
 
   if (!process.env.SMTP_URL) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SMTP_URL не задан: письмо со ссылкой для смены пароля не отправлено");
+    }
     console.log(`[email] сброс пароля для ${to}: ${resetLink}`);
     return;
   }

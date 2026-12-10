@@ -3,11 +3,15 @@ import { currentUser } from "@/lib/current-user";
 import { ensureEmploymentProfile } from "@/lib/employment-profile";
 import { accruedVacationDays } from "@/lib/vacation-calc";
 import { listVacationPeriods } from "@/lib/vacation-periods";
-import { vacationWarnings } from "@/lib/vacation-warnings";
 import { loadProductionCalendar, MissingProductionCalendarError } from "@/lib/production-calendar";
 import { buildYearGrid, type YearGrid } from "@/lib/year-grid";
 import { ProfileForm } from "./profile-form";
-import { VacationGrid } from "./vacation-grid";
+import { LogoutButton } from "./logout-button";
+import { VacationGrid, type CalendarSource } from "./vacation-grid";
+
+// Страница зависит от сессии и данных Пользователя, поэтому статической оболочки
+// у неё нет: разрешаем блокирующий рендер вместо обязательного <Suspense>.
+export const instant = false;
 
 export default async function CalendarPage() {
   const user = await currentUser();
@@ -29,44 +33,31 @@ export default async function CalendarPage() {
   }));
 
   const currentYear = Number(today.slice(0, 4));
-  const calendarSources = [currentYear, currentYear + 1].map((year) => {
-    const calendar = loadProductionCalendar(year);
-    return { year, holidays: calendar.holidays, additionalDaysOff: calendar.additionalDaysOff };
-  });
   const grids: YearGrid[] = [];
+  const calendarSources: CalendarSource[] = [];
   const missingYears: number[] = [];
   for (const year of [currentYear, currentYear + 1]) {
     try {
-      grids.push(buildYearGrid(loadProductionCalendar(year)));
+      const calendar = loadProductionCalendar(year);
+      grids.push(buildYearGrid(calendar));
+      calendarSources.push({ year, holidays: calendar.holidays, additionalDaysOff: calendar.additionalDaysOff });
     } catch (error) {
       if (error instanceof MissingProductionCalendarError) missingYears.push(year);
       else throw error;
     }
   }
 
-  const periodsInYear = (year: number) =>
-    initialPeriods.filter((period) => Number(period.start.slice(0, 4)) === year).map((period) => ({ start: period.start, end: period.end }));
-
-  const initialWarnings = vacationWarnings(
-    {
-      year: currentYear,
-      asOf: today,
-      profile: {
-        employmentStart: profile.employmentStart.toISOString().slice(0, 10),
-        mainVacationDays: profile.mainVacationDays,
-      },
-      periods: periodsInYear(currentYear),
-      previousYearPeriods: periodsInYear(currentYear - 1),
-    },
-    loadProductionCalendar,
-  );
-
   return (
     <main className="p-8">
-      <h1 className="text-2xl font-semibold">Календарь отпусков</h1>
-      <p className="mt-2 text-neutral-700">
-        Накопленные дни: {accrual.accruedDays} из {accrual.mainVacationDays}
-      </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Календарь отпусков</h1>
+          <p className="mt-2 text-neutral-700">
+            Накопленные дни: {accrual.accruedDays} из {accrual.mainVacationDays}
+          </p>
+        </div>
+        <LogoutButton />
+      </div>
       <ProfileForm />
       {missingYears.length > 0 ? (
         <p className="mt-4 border border-red-300 bg-red-50 p-3 text-red-700">
@@ -78,7 +69,6 @@ export default async function CalendarPage() {
           grids={grids}
           calendars={calendarSources}
           initialPeriods={initialPeriods}
-          initialWarnings={initialWarnings}
           profile={{
             employmentStart: profile.employmentStart.toISOString().slice(0, 10),
             mainVacationDays: profile.mainVacationDays,
