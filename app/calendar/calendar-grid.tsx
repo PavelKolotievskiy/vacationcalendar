@@ -49,7 +49,6 @@ export function MonthsGrid({
   selectionStart,
   selectionEnd,
   onBeginDrag,
-  onExtendDrag,
   onFocusDay,
 }: {
   grid: YearGrid;
@@ -57,8 +56,7 @@ export function MonthsGrid({
   focusedDate: string;
   selectionStart: string | null;
   selectionEnd: string | null;
-  onBeginDrag: (date: string, event: React.MouseEvent) => void;
-  onExtendDrag: (date: string) => void;
+  onBeginDrag: (date: string, event: React.PointerEvent<HTMLElement>) => void;
   onFocusDay: (date: string) => void;
 }) {
   const periodAt = (date: string) => periods.find((period) => date >= period.start && date <= period.end);
@@ -104,10 +102,9 @@ export function MonthsGrid({
                     tabIndex={focusedDate === day.date ? 0 : -1}
                     aria-selected={Boolean(period) || selected}
                     aria-label={`${day.dayOfMonth} ${month.month}${kindLabel[day.kind] ?? ""}`}
-                    onMouseDown={(event) => onBeginDrag(day.date, event)}
-                    onMouseEnter={() => onExtendDrag(day.date)}
+                    onPointerDown={(event) => onBeginDrag(day.date, event)}
                     onFocus={() => onFocusDay(day.date)}
-                    className={`relative border p-1 text-right text-sm ${period ? "border-blue-500 bg-blue-100" : selected ? "border-blue-300 bg-blue-50" : kindClass[day.kind]}`}
+                    className={`relative touch-none border p-1 text-right text-sm ${period ? "border-blue-500 bg-blue-100" : selected ? "border-blue-300 bg-blue-50" : kindClass[day.kind]}`}
                   >
                     {isEdge ? (
                       <span
