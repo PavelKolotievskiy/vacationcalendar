@@ -27,23 +27,34 @@ function monthDays(year: number, month: number): string[] {
   return days;
 }
 
+const isWeekend = (date: string) => {
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return weekday === 0 || weekday === 6;
+};
+
 export function buildYearGrid(calendar: ProductionCalendar): YearGrid {
   const holidays = new Set(calendar.holidays);
   const transferred = new Set(calendar.additionalDaysOff);
+  // Перенос с рабочей субботы делает её рабочим днём: такие даты приходят в transfers.from.
+  const workingWeekends = new Set(
+    calendar.transfers.map((transfer) => transfer.from).filter((date) => isWeekend(date) && !holidays.has(date)),
+  );
   const months: GridMonth[] = [];
 
   for (let month = 1; month <= 12; month += 1) {
     const key = `${calendar.year}-${String(month).padStart(2, "0")}`;
     const days = monthDays(calendar.year, month).map((date) => {
-      const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+      const weekend = isWeekend(date);
       const kind: DayKind =
-        weekday === 0 || weekday === 6
-          ? "weekend"
-          : holidays.has(date)
-            ? "holiday"
-            : transferred.has(date)
-              ? "transferredDayOff"
-              : "working";
+        weekend && workingWeekends.has(date)
+          ? "working"
+          : weekend
+            ? "weekend"
+            : holidays.has(date)
+              ? "holiday"
+              : transferred.has(date)
+                ? "transferredDayOff"
+                : "working";
       return { date, dayOfMonth: Number(date.slice(8)), kind };
     });
     months.push({ month: key, workingDays: calendar.workingDaysPerMonth[key], days });
