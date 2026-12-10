@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { YearGrid } from "@/lib/year-grid";
+import { mondayFirstOffset, WEEKDAYS, type YearGrid } from "@/lib/year-grid";
+import { DEFAULT_JPEG_LAYOUT, jpegCanvasSize, monthPlacement, weekdaySlot } from "@/lib/export-image";
 import { yearVacationStats } from "@/lib/vacation-stats";
 import { vacationWarnings, type VacationWarning } from "@/lib/vacation-warnings";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
@@ -145,14 +146,11 @@ export function VacationGrid({
   }, [drag, periods, grid, warningsFor, applyPeriods]);
 
   function downloadJpeg() {
-    const cell = 28;
-    const gap = 4;
-    const labelHeight = 22;
-    const width = 7 * (cell + gap) + gap;
-    const monthHeight = 6 * (cell + gap) + labelHeight + gap;
+    const layout = DEFAULT_JPEG_LAYOUT;
+    const { width, height } = jpegCanvasSize(grid.months.length, layout);
     const canvas = document.createElement("canvas");
-    canvas.width = width * 3 + gap * 4;
-    canvas.height = monthHeight * 2 + gap * 3;
+    canvas.width = width;
+    canvas.height = height;
     const context = canvas.getContext("2d");
     if (!context) return;
 
@@ -160,23 +158,28 @@ export function VacationGrid({
     context.fillRect(0, 0, canvas.width, canvas.height);
 
     grid.months.forEach((month, index) => {
-      const column = index % 3;
-      const row = Math.floor(index / 3);
-      const left = gap + column * (width + gap);
-      const top = gap + row * (monthHeight + gap);
+      const { left, top } = monthPlacement(index, layout);
 
       context.fillStyle = "#111111";
       context.font = "14px sans-serif";
       context.fillText(`${month.month} (рабочих ${month.workingDays})`, left, top + 14);
 
+      context.font = "11px sans-serif";
+      WEEKDAYS.forEach((weekday, weekdayIndex) => {
+        context.fillStyle = weekdayIndex >= 5 ? "#737373" : "#525252";
+        context.fillText(weekday, left + weekdayIndex * (layout.cell + layout.gap) + 4, top + layout.labelHeight + 12);
+      });
+
+      context.font = "12px sans-serif";
       month.days.forEach((day, dayIndex) => {
-        const x = left + (dayIndex % 7) * (cell + gap);
-        const y = top + labelHeight + Math.floor(dayIndex / 7) * (cell + gap);
+        const slot = weekdaySlot(month.days[0].date, dayIndex);
+        const x = left + slot.column * (layout.cell + layout.gap);
+        const y = top + layout.labelHeight + layout.headerHeight + slot.row * (layout.cell + layout.gap);
         const period = periodAt(day.date);
         context.fillStyle = period ? "#bfdbfe" : day.kind === "holiday" ? "#fee2e2" : day.kind === "weekend" ? "#f3f4f6" : "#ffffff";
-        context.fillRect(x, y, cell, cell);
+        context.fillRect(x, y, layout.cell, layout.cell);
         context.strokeStyle = "#d4d4d4";
-        context.strokeRect(x, y, cell, cell);
+        context.strokeRect(x, y, layout.cell, layout.cell);
         context.fillStyle = "#111111";
         context.fillText(String(day.dayOfMonth), x + 4, y + 18);
       });
@@ -230,6 +233,9 @@ export function VacationGrid({
     { year: grid.year, periods: periods.map((period) => ({ start: period.start, end: period.end })) },
     lookupCalendar,
   );
+
+  const selectionStart = drag ? (drag.start < drag.end ? drag.start : drag.end) : null;
+  const selectionEnd = drag ? (drag.start < drag.end ? drag.end : drag.start) : null;
 
   const selectionHint = (() => {
     if (!drag) return "";
@@ -297,41 +303,60 @@ export function VacationGrid({
         </ul>
       ) : null}
 
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-        {grid.months.map((month) => (
-          <div key={month.month}>
-            <h3 className="font-medium">
-              {month.month} <span className="text-neutral-500">рабочих дней: {month.workingDays}</span>
-            </h3>
-            <div className="mt-1 grid grid-cols-7 gap-1">
-              {month.days.map((day) => {
-                const period = periodAt(day.date);
-                const selected =
-                  drag && day.date >= Math.min(drag.start, drag.end) && day.date <= Math.max(drag.start, drag.end);
-                const isEdge = period && (day.date === period.start || day.date === period.end);
-                return (
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-3">
+        {grid.months.map((month) => {
+          const offset = mondayFirstOffset(month.days[0].date);
+          return (
+            <div key={month.month} data-month-block={month.month}>
+              <h3 className="font-medium">
+                {month.month} <span className="text-neutral-500">рабочих дней: {month.workingDays}</span>
+              </h3>
+              <div className="mt-1 grid grid-cols-7 gap-1">
+                {WEEKDAYS.map((weekday, index) => (
                   <span
-                    key={day.date}
-                    data-day={day.date}
-                    data-kind={day.kind}
-                    data-period={period?.id}
-                    onMouseDown={(event) => beginDrag(day.date, event)}
-                    onMouseEnter={() => extendDrag(day.date)}
-                    className={`relative border p-1 text-right text-sm ${period ? "border-blue-500 bg-blue-100" : selected ? "border-blue-300 bg-blue-50" : kindClass[day.kind]}`}
+                    key={`${month.month}-weekday-${weekday}`}
+                    className={`p-1 text-center text-xs ${index >= 5 ? "text-neutral-400" : "text-neutral-500"}`}
                   >
-                    {isEdge ? (
-                      <span
-                        data-resize={day.date === period.start ? "start" : "end"}
-                        className="absolute left-0 top-0 h-full w-1 cursor-col-resize"
-                      />
-                    ) : null}
-                    {day.dayOfMonth}
+                    {weekday}
                   </span>
-                );
-              })}
+                ))}
+                {Array.from({ length: offset }, (_, index) => (
+                  <span key={`${month.month}-offset-${index}`} aria-hidden="true" className="p-1" />
+                ))}
+                {month.days.map((day, dayIndex) => {
+                  const period = periodAt(day.date);
+                  const selected =
+                    selectionStart !== null &&
+                    selectionEnd !== null &&
+                    day.date >= selectionStart &&
+                    day.date <= selectionEnd;
+                  const isEdge = period && (day.date === period.start || day.date === period.end);
+                  return (
+                    <span
+                      key={day.date}
+                      data-day={day.date}
+                      data-kind={day.kind}
+                      data-period={period?.id}
+                      data-selected={selected ? "true" : undefined}
+                      data-column={weekdaySlot(month.days[0].date, dayIndex).column + 1}
+                      onMouseDown={(event) => beginDrag(day.date, event)}
+                      onMouseEnter={() => extendDrag(day.date)}
+                      className={`relative border p-1 text-right text-sm ${period ? "border-blue-500 bg-blue-100" : selected ? "border-blue-300 bg-blue-50" : kindClass[day.kind]}`}
+                    >
+                      {isEdge ? (
+                        <span
+                          data-resize={day.date === period.start ? "start" : "end"}
+                          className="absolute left-0 top-0 h-full w-1 cursor-col-resize"
+                        />
+                      ) : null}
+                      {day.dayOfMonth}
+                    </span>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <section className="mt-4 border p-3">
