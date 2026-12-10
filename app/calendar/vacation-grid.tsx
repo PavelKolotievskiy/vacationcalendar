@@ -36,10 +36,18 @@ export function VacationGrid({
   const [year, setYear] = useState(grids[0]?.year ?? 0);
   const [periods, setPeriods] = useState<Period[]>(initialPeriods);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
   const [error, setError] = useState("");
   const [salary, setSalary] = useState("");
   const [focusedDate, setFocusedDate] = useState(() => (grids[0] ? `${grids[0].year}-01-01` : ""));
   const gridRef = useRef<HTMLDivElement>(null);
+
+  // Состояние и ref меняются вместе: pointer-обработчики читают ref, поэтому
+  // не зависят от того, успел ли React перерисовать компонент к моменту события.
+  const trackDrag = useCallback((next: Drag | null) => {
+    dragRef.current = next;
+    setDrag(next);
+  }, []);
 
   useEffect(() => {
     fetch("/api/periods")
@@ -85,57 +93,63 @@ export function VacationGrid({
 
   const warnings = useMemo(() => warningsFor(periods, year), [warningsFor, periods, year]);
 
-  const commitDrag = useCallback(async (activeDrag: Drag) => {
-    if (activeDrag.periodId && !activeDrag.edge && !activeDrag.moved) {
-      const response = await fetch(`/api/periods/${activeDrag.periodId}`, { method: "DELETE" });
-      if (response.ok) {
-        setPeriods((current) => current.filter((period) => period.id !== activeDrag.periodId));
+  const commitDrag = useCallback(
+    async (activeDrag: Drag) => {
+      trackDrag(null);
+      if (activeDrag.periodId && !activeDrag.edge && !activeDrag.moved) {
+        const response = await fetch(`/api/periods/${activeDrag.periodId}`, { method: "DELETE" });
+        if (response.ok) {
+          setPeriods((current) => current.filter((period) => period.id !== activeDrag.periodId));
+        }
+        return;
       }
-      setDrag(null);
-      return;
-    }
 
-    const ordered =
-      activeDrag.start <= activeDrag.end
-        ? { start: activeDrag.start, end: activeDrag.end }
-        : { start: activeDrag.end, end: activeDrag.start };
-    const response = activeDrag.periodId
-      ? await fetch(`/api/periods/${activeDrag.periodId}`, {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(ordered),
-        })
-      : await fetch("/api/periods", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(ordered),
-        });
+      const ordered =
+        activeDrag.start <= activeDrag.end
+          ? { start: activeDrag.start, end: activeDrag.end }
+          : { start: activeDrag.end, end: activeDrag.start };
+      const response = activeDrag.periodId
+        ? await fetch(`/api/periods/${activeDrag.periodId}`, {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(ordered),
+          })
+        : await fetch("/api/periods", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(ordered),
+          });
 
-    const body = (await response.json()) as Period | { error?: string };
-    if (!response.ok) {
-      setError("error" in body ? body.error ?? "" : "Не удалось сохранить");
-      setDrag(null);
-      return;
-    }
+      const body = (await response.json()) as Period | { error?: string };
+      if (!response.ok) {
+        setError("error" in body ? body.error ?? "" : "Не удалось сохранить");
+        return;
+      }
 
-    const saved = body as Period;
-    setError("");
-    setPeriods((current) =>
-      activeDrag.periodId ? current.map((period) => (period.id === activeDrag.periodId ? saved : period)) : [...current, saved],
-    );
-    setDrag(null);
-  }, []);
+      const saved = body as Period;
+      setError("");
+      setPeriods((current) =>
+        activeDrag.periodId ? current.map((period) => (period.id === activeDrag.periodId ? saved : period)) : [...current, saved],
+      );
+    },
+    [trackDrag],
+  );
 
+  // Подписка на window живёт всё время жизни компонента: Период завершается,
+  // даже если указатель отпустили вне сетки или за окном.
   useEffect(() => {
-    if (!drag || !grid) return;
-    const activeDrag = drag;
     const finish = () => {
-      void commitDrag(activeDrag);
+      const active = dragRef.current;
+      if (active) void commitDrag(active);
     };
-
-    window.addEventListener("mouseup", finish, { once: true });
-    return () => window.removeEventListener("mouseup", finish);
-  }, [drag, grid, commitDrag]);
+    const cancel = () => trackDrag(null);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", cancel);
+    return () => {
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", cancel);
+    };
+  }, [commitDrag, trackDrag]);
 
   if (!grid) return null;
 
@@ -167,28 +181,45 @@ export function VacationGrid({
 
   const periodAt = (date: string) => periods.find((period) => date >= period.start && date <= period.end);
 
-  function beginDrag(date: string, event: React.MouseEvent) {
-    if (event.button !== 0) return;
+  function beginDrag(date: string, event: React.PointerEvent<HTMLElement>) {
+    if (event.button !== 0 || dragRef.current) return;
     event.preventDefault();
+    // Захват указателя держит pointermove и pointerup на ячейке, даже если
+    // палец или курсор ушёл за её пределы.
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Браузер без pointer capture: drag всё равно работает, пока указатель над сеткой.
+    }
+
     const period = periodAt(date);
     const resize = (event.target as HTMLElement).dataset.resize;
     if (period && resize) {
-      setDrag({ start: period.start, end: period.end, periodId: period.id, edge: resize as "start" | "end", moved: false });
+      trackDrag({ start: period.start, end: period.end, periodId: period.id, edge: resize as "start" | "end", moved: false });
       return;
     }
     if (period) {
-      setDrag({ start: period.start, end: period.end, periodId: period.id, moved: false });
+      trackDrag({ start: period.start, end: period.end, periodId: period.id, moved: false });
       return;
     }
-    setDrag({ start: date, end: date, moved: false });
+    trackDrag({ start: date, end: date, moved: false });
   }
 
   function extendDrag(date: string) {
-    setDrag((current) => {
-      if (!current || (current.periodId && !current.edge)) return current;
-      if (current.edge === "start") return { ...current, start: date, moved: true };
-      return { ...current, end: date, moved: true };
-    });
+    const current = dragRef.current;
+    if (!current || (current.periodId && !current.edge)) return;
+    const next =
+      current.edge === "start" ? { ...current, start: date, moved: true } : { ...current, end: date, moved: true };
+    trackDrag(next);
+  }
+
+  // На тач-экране нет hover, а pointer capture перенаправляет события на ячейку,
+  // где началось выделение, поэтому день под пальцем ищем через elementFromPoint.
+  function handlePointerMove(event: React.PointerEvent) {
+    if (!dragRef.current) return;
+    const element = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
+    const date = element?.closest<HTMLElement>("[data-day]")?.dataset.day;
+    if (date) extendDrag(date);
   }
 
   function focusDay(date: string) {
@@ -206,23 +237,19 @@ export function VacationGrid({
       const next = shiftDate(currentDay, delta);
       if (next.slice(0, 4) !== String(grid.year)) return;
       focusDay(next);
-      setDrag((current) => {
-        if (!current || (current.periodId && !current.edge)) return current;
-        return current.edge === "start" ? { ...current, start: next, moved: true } : { ...current, end: next, moved: true };
-      });
+      extendDrag(next);
       return;
     }
 
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      if (drag) {
-        const active = drag;
-        setDrag(null);
+      const active = dragRef.current;
+      if (active) {
         void commitDrag(active);
         return;
       }
       const period = periodAt(currentDay);
-      setDrag(
+      trackDrag(
         period
           ? { start: period.start, end: period.end, periodId: period.id, moved: false }
           : { start: currentDay, end: currentDay, moved: false },
@@ -230,7 +257,7 @@ export function VacationGrid({
       return;
     }
 
-    if (event.key === "Escape") setDrag(null);
+    if (event.key === "Escape") trackDrag(null);
   }
 
   return (
@@ -262,7 +289,7 @@ export function VacationGrid({
         </ul>
       ) : null}
 
-      <div ref={gridRef} onKeyDown={handleGridKeyDown}>
+      <div ref={gridRef} onKeyDown={handleGridKeyDown} onPointerMove={handlePointerMove}>
         <MonthsGrid
           grid={grid}
           periods={periods}
@@ -270,7 +297,6 @@ export function VacationGrid({
           selectionStart={selectionStart}
           selectionEnd={selectionEnd}
           onBeginDrag={beginDrag}
-          onExtendDrag={extendDrag}
           onFocusDay={setFocusedDate}
         />
       </div>
