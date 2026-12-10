@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { loadProductionCalendar } from "../lib/production-calendar";
-import { vacationWarnings } from "../lib/vacation-warnings";
+import { vacationWarnings, yearWarnings } from "../lib/vacation-warnings";
 
 const profile = { employmentStart: "2026-01-01", mainVacationDays: 28 };
+const calendars = [loadProductionCalendar(2026), loadProductionCalendar(2027)];
 
 describe("предупреждения правил ТК РФ", () => {
   it("перебор дней года предупреждает, но не блокирует", () => {
@@ -66,6 +67,44 @@ describe("предупреждения правил ТК РФ", () => {
       { year: 2026, asOf: "2026-09-14", profile, periods: [{ start: "2026-07-01", end: "2026-07-28" }], previousYearPeriods: [{ start: "2025-08-01", end: "2025-08-14" }] },
       loadProductionCalendar,
     );
+    expect(warnings).toEqual([]);
+  });
+});
+
+describe("предупреждения по году", () => {
+  it("Период через границу года засчитывается и прошлому году", () => {
+    const warnings = yearWarnings({
+      year: 2027,
+      asOf: "2027-06-01",
+      employmentStart: "2025-01-01",
+      mainVacationDays: 28,
+      periods: [{ start: "2026-12-28", end: "2027-01-05" }],
+      calendars,
+    });
+    expect(warnings.map((warning) => warning.code)).not.toContain("two-years-without-vacation");
+  });
+
+  it("Период, начавшийся в прошлом году, виден и в текущем", () => {
+    const warnings = yearWarnings({
+      year: 2027,
+      asOf: "2027-06-01",
+      employmentStart: "2026-06-01",
+      mainVacationDays: 28,
+      periods: [{ start: "2027-01-01", end: "2027-01-14" }],
+      calendars,
+    });
+    expect(warnings).toEqual([]);
+  });
+
+  it("Период вне доступных календарей не ломает расчёт", () => {
+    const warnings = yearWarnings({
+      year: 2026,
+      asOf: "2026-06-01",
+      employmentStart: "2026-01-01",
+      mainVacationDays: 28,
+      periods: [{ start: "2025-06-01", end: "2025-06-14" }],
+      calendars,
+    });
     expect(warnings).toEqual([]);
   });
 });

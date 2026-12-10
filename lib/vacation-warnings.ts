@@ -1,5 +1,10 @@
-import { type DateRange } from "./vacation-calc";
-import { type CalendarLookup } from "./vacation-calc";
+import {
+  periodOverlapsYear,
+  periodsWithinYears,
+  type CalendarLike,
+  type CalendarLookup,
+  type DateRange,
+} from "./vacation-calc";
 import { yearVacationStats } from "./vacation-stats";
 
 export type WarningCode =
@@ -73,4 +78,38 @@ export function vacationWarnings(input: WarningInput, calendars: CalendarLookup)
   }
 
   return warnings;
+}
+
+export type YearWarningsInput = {
+  year: number;
+  asOf: string;
+  employmentStart: string;
+  mainVacationDays: number;
+  periods: DateRange[];
+  calendars: CalendarLike[];
+};
+
+/** Предупреждения для года: Период через границу года попадает в оба года. */
+export function yearWarnings(input: YearWarningsInput): VacationWarning[] {
+  const lookup: CalendarLookup = (candidateYear) => {
+    const calendar = input.calendars.find((candidate) => candidate.year === candidateYear);
+    if (!calendar) throw new Error(`Нет данных календаря на ${candidateYear} год`);
+    return calendar;
+  };
+  const counted = periodsWithinYears(
+    input.periods,
+    input.calendars.map((calendar) => calendar.year),
+  );
+  const inYear = (candidateYear: number) => counted.filter((period) => periodOverlapsYear(period, candidateYear));
+
+  return vacationWarnings(
+    {
+      year: input.year,
+      asOf: input.asOf,
+      profile: { employmentStart: input.employmentStart, mainVacationDays: input.mainVacationDays },
+      periods: inYear(input.year),
+      previousYearPeriods: inYear(input.year - 1),
+    },
+    lookup,
+  );
 }

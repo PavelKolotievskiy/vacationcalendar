@@ -10,7 +10,6 @@ export function MoneyPanel({
   salary,
   onSalaryChange,
   salaryValue,
-  salaryError,
   stats,
   grid,
   holidays,
@@ -18,12 +17,13 @@ export function MoneyPanel({
   salary: string;
   onSalaryChange: (value: string) => void;
   salaryValue: number;
-  salaryError: string;
   stats: YearStats;
   grid: YearGrid;
   holidays: string[];
 }) {
   const monthRanking = salaryValue ? rankMonths({ salary: salaryValue, months: grid.months, holidays }) : [];
+  const salaryError =
+    salary !== "" && (!Number.isFinite(salaryValue) || salaryValue <= 0) ? "Оклад должен быть положительным числом" : "";
 
   return (
     <section className="mt-4 border p-3">
