@@ -2,7 +2,7 @@ import { type ProductionCalendar } from "./production-calendar";
 
 export type DayKind = "working" | "weekend" | "holiday" | "transferredDayOff";
 
-export type GridDay = { date: string; dayOfMonth: number; kind: DayKind };
+export type GridDay = { date: string; dayOfMonth: number; kind: DayKind; shortened: boolean };
 
 export type GridMonth = { month: string; workingDays: number; days: GridDay[] };
 
@@ -35,6 +35,7 @@ const isWeekend = (date: string) => {
 export function buildYearGrid(calendar: ProductionCalendar): YearGrid {
   const holidays = new Set(calendar.holidays);
   const transferred = new Set(calendar.additionalDaysOff);
+  const shortened = new Set(calendar.preholidayShortened);
   // Перенос с рабочей субботы делает её рабочим днём: такие даты приходят в transfers.from.
   const workingWeekends = new Set(
     calendar.transfers.map((transfer) => transfer.from).filter((date) => isWeekend(date) && !holidays.has(date)),
@@ -55,7 +56,7 @@ export function buildYearGrid(calendar: ProductionCalendar): YearGrid {
               : transferred.has(date)
                 ? "transferredDayOff"
                 : "working";
-      return { date, dayOfMonth: Number(date.slice(8)), kind };
+      return { date, dayOfMonth: Number(date.slice(8)), kind, shortened: shortened.has(date) };
     });
     months.push({ month: key, workingDays: calendar.workingDaysPerMonth[key], days });
   }

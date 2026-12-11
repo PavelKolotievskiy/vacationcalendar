@@ -1,20 +1,22 @@
 "use client";
 
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState } from "react";
 import { selectionHint } from "@/lib/selection-hint";
 import type { YearGrid } from "@/lib/year-grid";
 import { AccountPanel } from "./account-panel";
 import { MonthsGrid, YearTabs } from "./calendar-grid";
 import { CalendarNotices } from "./calendar-notices";
 import { ExportPanel } from "./export-panel";
+import { LegendPanel } from "./legend-panel";
 import { LogoutButton } from "./logout-button";
 import { MoneyPanel } from "./money-panel";
+import { MonthsSummary } from "./months-summary";
 import { ProfileForm } from "./profile-form";
 import type { CalendarSource, Period, Profile } from "./types";
 import { useDragSelection, type PeriodDraft } from "./use-drag-selection";
 import { useVacationPeriods } from "./use-vacation-periods";
 import { useYearView } from "./use-year-view";
-import { YearStatsPanel } from "./year-stats-panel";
+import { VacationDatesPanel } from "./vacation-dates-panel";
 
 export type { CalendarSource } from "./types";
 
@@ -63,8 +65,6 @@ export function VacationGrid({
   const source = calendars.find((candidate) => candidate.year === grid.year);
   const salaryValue = Number(salary);
   const hint = selection.drag ? selectionHint(grid.months.flatMap((month) => month.days), selection.drag, holidays) : "";
-  // Правая колонка из #51 заполнит этот слот; пока он пуст, раскладка остаётся одноколоночной.
-  const rightColumn: ReactNode = null;
 
   return (
     <section className="select-none">
@@ -93,7 +93,7 @@ export function VacationGrid({
 
       <CalendarNotices error={error} outOfRange={countedPeriods.length < periods.length} warnings={warnings} />
 
-      <div className={`mt-4 grid items-start gap-4 ${rightColumn ? "lg:grid-cols-[minmax(0,1fr)_320px]" : ""}`}>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div>
           <div ref={gridRef} onKeyDown={selection.handleKeyDown} onPointerMove={selection.handlePointerMove}>
             <MonthsGrid
@@ -106,16 +106,24 @@ export function VacationGrid({
               onFocusDay={selection.setFocusedDate}
             />
           </div>
+          {hint ? <p className="mt-2 text-sm text-blue-700">{hint}</p> : null}
           <p className="mt-3 text-sm text-neutral-600">
             {`* — предпраздничные дни, сокращённые на час. Источник: ${
               source ? `${source.transferDecree}, ` : ""
             }ст. 112 ТК РФ.`}
           </p>
         </div>
-        <aside className="space-y-4">{rightColumn}</aside>
-      </div>
 
-      <YearStatsPanel grid={grid} stats={stats} selectionHint={hint} />
+        <aside className="space-y-4">
+          <VacationDatesPanel grid={grid} stats={stats} salaryValue={salaryValue} holidays={holidays} />
+          <LegendPanel
+            holidays={source?.holidays ?? []}
+            additionalDaysOff={source?.additionalDaysOff ?? []}
+            preholidayShortened={source?.preholidayShortened ?? []}
+          />
+          <MonthsSummary grid={grid} />
+        </aside>
+      </div>
 
       <MoneyPanel
         salary={salary}
@@ -134,7 +142,6 @@ export function VacationGrid({
 
       <p className="mt-3 text-sm text-neutral-600">
         Перетащи по дням, чтобы отметить отпуск. Клик по отмеченному удаляет его, тяга за синюю грань меняет границу.
-        Красным праздники, жёлтым перенесённые дни отдыха, серым выходные.
       </p>
     </section>
   );

@@ -22,6 +22,13 @@ describe("годовая сетка", () => {
     expect(january.workingDays).toBe(15);
   });
 
+  it("помечает сокращённые предпраздничные дни", () => {
+    const dayOf = (date: string) => grid.months.flatMap((month) => month.days).find((day) => day.date === date);
+    expect(dayOf("2026-04-30")?.shortened).toBe(true);
+    expect(dayOf("2026-04-29")?.shortened).toBe(false);
+    expect(dayOf("2026-04-30")?.kind).toBe("working");
+  });
+
   it("смещает 1-е число от понедельника: Пн → 0, Вс → 6", () => {
     expect(mondayFirstOffset("2026-03-02")).toBe(0); // понедельник
     expect(mondayFirstOffset("2026-01-01")).toBe(3); // четверг

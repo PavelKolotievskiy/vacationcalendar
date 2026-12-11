@@ -3,7 +3,7 @@ import { countPeriodDays } from "../../lib/vacation-calc";
 import { loadYearGrid } from "../../lib/load-year-grid";
 import { calendarFor, currentYear, holidaysIn, monthKey } from "./support/calendar";
 
-test("панель статистики года показывает календарные, рабочие и оплачиваемые дни", async ({ page }) => {
+test("панель «Даты отпуска» показывает календарные, рабочие и оплачиваемые дни", async ({ page }) => {
   const year = currentYear();
   const calendar = calendarFor(year);
   test.skip(!calendar, `нет данных календаря на ${year} год`);
@@ -31,7 +31,9 @@ test("панель статистики года показывает кален
   expect(created).toBe(201);
 
   await page.goto("/calendar");
-  await expect(page.getByText(`Выделено 14 кал. / ${workingDays} раб. дней`)).toBeVisible();
+  await expect(page.getByText("Отпуск: периоды и длительность")).toBeVisible();
+  await expect(page.getByText("Календарных дней отпуска — 14")).toBeVisible();
+  await expect(page.getByText(`Рабочих дней — ${workingDays}`)).toBeVisible();
   await expect(page.getByText(`Оплачивается — ${paidDays}`)).toBeVisible();
-  await expect(page.getByText(`праздничных дней внутри ${14 - paidDays}`)).toBeVisible();
+  await expect(page.getByText(`Праздничных дней внутри ${14 - paidDays}`)).toBeVisible();
 });
