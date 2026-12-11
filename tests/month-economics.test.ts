@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { loadProductionCalendar } from "../lib/production-calendar";
 import { buildYearGrid } from "../lib/year-grid";
-import { monthEconomics, periodEconomics, rankMonths } from "../lib/month-economics";
+import { loadYearGrid } from "../lib/load-year-grid";
+import { monthEconomics, monthlyEconomics, periodEconomics, worstMonth } from "../lib/month-economics";
 
 const calendar2026 = loadProductionCalendar(2026);
 const grid2026 = buildYearGrid(calendar2026);
@@ -24,10 +25,29 @@ describe("экономика месяца", () => {
     expect(januaryEconomics.loss).toBe(24914.66);
   });
 
-  it("рейтинг месяцев ставит невыгодные месяцы первыми", () => {
-    const ranked = rankMonths({ salary: 100_000, months: grid2026.months, holidays: calendar2026.holidays });
-    expect(ranked[0].month).toBe("2026-01");
-    expect(ranked[ranked.length - 1].loss).toBeLessThan(ranked[0].loss);
+  it("месяцы идут календарём: январь → декабрь", () => {
+    const expected2026 = Array.from({ length: 12 }, (_, index) => `2026-${String(index + 1).padStart(2, "0")}`);
+    const expected2027 = Array.from({ length: 12 }, (_, index) => `2027-${String(index + 1).padStart(2, "0")}`);
+    expect(grid2026.months.map((month) => month.month)).toEqual(expected2026);
+    expect(loadYearGrid(2027).months.map((month) => month.month)).toEqual(expected2027);
+  });
+
+  it("худший месяц — максимум потери", () => {
+    const worst = worstMonth(monthlyEconomics({ salary: 100_000, months: grid2026.months, holidays: calendar2026.holidays }));
+    expect(worst?.month).toBe("2026-01");
+    expect(worst?.loss).toBe(24914.66);
+  });
+
+  it("при равных потерях худшим считается самый ранний месяц, в любом порядке", () => {
+    const tied = ["2026-03", "2026-04", "2026-09"].map((key) => grid2026.months.find((month) => month.month === key)!);
+    const forwards = worstMonth(monthlyEconomics({ salary: 100_000, months: tied, holidays: calendar2026.holidays }));
+    const backwards = worstMonth(monthlyEconomics({ salary: 100_000, months: [...tied].reverse(), holidays: calendar2026.holidays }));
+    expect(forwards?.month).toBe("2026-03");
+    expect(backwards?.month).toBe("2026-03");
+  });
+
+  it("без месяцев худшего месяца нет", () => {
+    expect(worstMonth([])).toBeUndefined();
   });
 });
 

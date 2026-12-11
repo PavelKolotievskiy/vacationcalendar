@@ -5,12 +5,16 @@ import type { Period } from "./types";
 
 export type PeriodSave = { start: string; end: string; periodId?: string };
 
+/** Порядок списка задаёт клиент, а не история сохранений: Периоды всегда по дате начала. */
+const byStart = (periods: Period[]) =>
+  [...periods].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+
 /**
  * Единственный владелец списка Периодов на клиенте: данные приходят с сервера,
  * а сохранение, удаление и текст ошибки живут здесь, а не в компоненте.
  */
 export function useVacationPeriods(initialPeriods: Period[]) {
-  const [periods, setPeriods] = useState<Period[]>(initialPeriods);
+  const [periods, setPeriods] = useState<Period[]>(() => byStart(initialPeriods));
   const [error, setError] = useState("");
 
   const save = useCallback(async ({ start, end, periodId }: PeriodSave) => {
@@ -35,7 +39,7 @@ export function useVacationPeriods(initialPeriods: Period[]) {
 
     // Сервер отдаёт весь список: после склейки поглощённые Периоды исчезают сами.
     setError("");
-    setPeriods(body.periods ?? []);
+    setPeriods(byStart(body.periods ?? []));
   }, []);
 
   const remove = useCallback(async (periodId: string) => {
@@ -46,7 +50,7 @@ export function useVacationPeriods(initialPeriods: Period[]) {
     }
 
     setError("");
-    setPeriods((current) => current.filter((period) => period.id !== periodId));
+    setPeriods((current) => byStart(current.filter((period) => period.id !== periodId)));
   }, []);
 
   return { periods, error, save, remove };
