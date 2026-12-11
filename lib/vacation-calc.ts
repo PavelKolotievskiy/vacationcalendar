@@ -1,5 +1,6 @@
+import type { DayKind, GridMonth } from "./year-grid";
 
-export type CalendarLike = { year: number; holidays: string[] };
+export type CalendarLike = { year: number; holidays: string[]; months: GridMonth[] };
 
 export type CalendarLookup = (year: number) => CalendarLike;
 
@@ -18,15 +19,49 @@ function eachDay(range: DateRange): Date[] {
   return days;
 }
 
-function holidaySet(calendars: CalendarLookup, years: number[]): Set<string> {
+export type PeriodDayCounts = {
+  selectedDays: number;
+  workingDays: number;
+  paidDays: number;
+  holidaysInside: string[];
+};
+
+/**
+ * Единственный подсчёт дней Периода: календарные, рабочие и оплачиваемые.
+ * Рабочий день — `kind === "working"`, поэтому рабочая суббота считается рабочей,
+ * а перенесённый выходной — нет.
+ */
+export function countPeriodDays(range: DateRange, calendars: CalendarLookup): PeriodDayCounts {
+  const days = eachDay(range).map(isoDay);
+  const years = [...new Set(days.map((date) => Number(date.slice(0, 4))))];
   const holidays = new Set<string>();
+  const kindByDate = new Map<string, DayKind>();
+
   for (const year of years) {
-    for (const date of calendars(year).holidays) holidays.add(date);
+    const calendar = calendars(year);
+    for (const date of calendar.holidays) holidays.add(date);
+    for (const month of calendar.months) {
+      for (const day of month.days) kindByDate.set(day.date, day.kind);
+    }
   }
-  return holidays;
+
+  const holidaysInside = days.filter((date) => holidays.has(date));
+  return {
+    selectedDays: days.length,
+    workingDays: days.filter((date) => kindByDate.get(date) === "working").length,
+    paidDays: days.length - holidaysInside.length,
+    holidaysInside,
+  };
 }
 
-export type YearPart = { year: number; start: string; end: string; selectedDays: number; paidDays: number };
+export type YearPart = {
+  year: number;
+  start: string;
+  end: string;
+  selectedDays: number;
+  workingDays: number;
+  paidDays: number;
+};
 
 /** Период задевает год, даже если начался или закончился в соседнем. */
 export function periodOverlapsYear(period: DateRange, year: number): boolean {
@@ -46,22 +81,19 @@ export function splitPeriodByYear(range: DateRange, calendars: CalendarLookup): 
   const parts: YearPart[] = [];
   for (const year of [...new Set(days.map((date) => date.getUTCFullYear()))]) {
     const yearDays = days.filter((date) => date.getUTCFullYear() === year);
-    const part = countVacationDays({ start: isoDay(yearDays[0]), end: isoDay(yearDays[yearDays.length - 1]) }, calendars);
-    parts.push({ year, start: isoDay(yearDays[0]), end: isoDay(yearDays[yearDays.length - 1]), selectedDays: part.selectedDays, paidDays: part.paidDays });
+    const start = isoDay(yearDays[0]);
+    const end = isoDay(yearDays[yearDays.length - 1]);
+    const counts = countPeriodDays({ start, end }, calendars);
+    parts.push({
+      year,
+      start,
+      end,
+      selectedDays: counts.selectedDays,
+      workingDays: counts.workingDays,
+      paidDays: counts.paidDays,
+    });
   }
   return parts;
-}
-
-export function countVacationDays(range: DateRange, calendars: CalendarLookup) {
-  const days = eachDay(range);
-  const years = [...new Set(days.map((date) => date.getUTCFullYear()))];
-  const holidays = holidaySet(calendars, years);
-  const holidaysInside = days.map(isoDay).filter((date) => holidays.has(date));
-  return {
-    selectedDays: days.length,
-    paidDays: days.length - holidaysInside.length,
-    holidaysInside,
-  };
 }
 
 export type AccrualInput = { employmentStart: string; mainVacationDays: number; asOf: string };

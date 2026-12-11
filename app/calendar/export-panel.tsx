@@ -73,7 +73,7 @@ export function ExportPanel({
       `Календарь отпусков ${grid.year} год`,
       ...stats.periods.map(
         (period) =>
-          `${period.start} - ${period.end}: выделено ${period.selectedDays}, оплачивается ${period.paidDays}${
+          `${period.start} - ${period.end}: выделено ${period.selectedDays}, рабочих ${period.workingDays}, оплачивается ${period.paidDays}${
             salaryValue ? `, отпускные ${formatRub(vacationPay({ salary: salaryValue, paidDays: period.paidDays }))}` : ""
           }`,
       ),

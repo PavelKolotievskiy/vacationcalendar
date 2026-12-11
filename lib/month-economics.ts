@@ -1,4 +1,4 @@
-import { type DateRange } from "./vacation-calc";
+import { countPeriodDays, type CalendarLike, type DateRange } from "./vacation-calc";
 import { vacationPay } from "./vacation-pay";
 import type { GridDay, GridMonth } from "./year-grid";
 
@@ -42,7 +42,9 @@ export function rankMonths({ salary, months, holidays }: { salary: number; month
 }
 
 export type PeriodEconomics = {
+  selectedDays: number;
   workingDays: number;
+  paidDays: number;
   lostSalary: number;
   vacationPay: number;
   loss: number;
@@ -51,39 +53,38 @@ export type PeriodEconomics = {
 /**
  * Потеря по конкретному Периоду отпуска: зарплата за рабочие дни, попавшие в Период,
  * минус Отпускные за этот же Период. Период должен лежать внутри одного календарного года.
+ * Дни берутся из `countPeriodDays`, чтобы статистика и деньги не разошлись.
  */
 export function periodEconomics({
   salary,
   period,
-  months,
-  holidays,
+  calendar,
 }: {
   salary: number;
   period: DateRange;
-  months: GridMonth[];
-  holidays: string[];
+  calendar: CalendarLike;
 }): PeriodEconomics {
   if (!Number.isFinite(salary) || salary <= 0) throw new Error("Оклад должен быть положительным числом");
-  const holidaySet = new Set(holidays);
+  const counts = countPeriodDays(period, () => calendar);
 
-  let workingDays = 0;
   let lostSalary = 0;
-  let paidDays = 0;
-
-  for (const month of months) {
-    const daysInPeriod = month.days.filter((day) => day.date >= period.start && day.date <= period.end);
-    if (daysInPeriod.length === 0) continue;
-
-    const working = daysInPeriod.filter((day: GridDay) => day.kind === "working");
-    if (working.length > 0) {
-      if (month.workingDays <= 0) throw new Error("В месяце нет рабочих дней");
-      workingDays += working.length;
-      lostSalary += (salary * working.length) / month.workingDays;
-    }
-    paidDays += daysInPeriod.filter((day: GridDay) => !holidaySet.has(day.date)).length;
+  for (const month of calendar.months) {
+    const working = month.days.filter(
+      (day) => day.kind === "working" && day.date >= period.start && day.date <= period.end,
+    );
+    if (working.length === 0) continue;
+    if (month.workingDays <= 0) throw new Error("В месяце нет рабочих дней");
+    lostSalary += (salary * working.length) / month.workingDays;
   }
 
   const lost = round(lostSalary);
-  const pay = vacationPay({ salary, paidDays });
-  return { workingDays, lostSalary: lost, vacationPay: pay, loss: round(lost - pay) };
+  const pay = vacationPay({ salary, paidDays: counts.paidDays });
+  return {
+    selectedDays: counts.selectedDays,
+    workingDays: counts.workingDays,
+    paidDays: counts.paidDays,
+    lostSalary: lost,
+    vacationPay: pay,
+    loss: round(lost - pay),
+  };
 }
