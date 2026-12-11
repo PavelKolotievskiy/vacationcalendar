@@ -46,6 +46,8 @@ test("два выделения подряд склеиваются в один 
   await expect(page.locator(`[data-day="${month}-08"][data-period]`)).toBeVisible();
 
   await dragDays(page, `${month}-09`, `${month}-12`);
+  // Ждём ответ на сохранение: до него в сетке ещё два Периода.
+  await expect(page.locator(`[data-day="${month}-12"][data-period]`)).toBeVisible();
 
   const periodIds: (string | null)[] = [];
   for (const day of ["06", "07", "08", "09", "10", "11", "12"]) {
