@@ -2,6 +2,7 @@
 
 import { mondayFirstOffset, WEEKDAYS, type YearGrid } from "@/lib/year-grid";
 import { weekdaySlot } from "@/lib/export-image";
+import { monthName } from "@/lib/month-names";
 import type { Period } from "./types";
 
 const kindClass: Record<string, string> = {
@@ -68,7 +69,8 @@ export function MonthsGrid({
         return (
           <div key={month.month} data-month-block={month.month}>
             <h3 className="font-medium">
-              {month.month} <span className="text-neutral-500">рабочих дней: {month.workingDays}</span>
+              {monthName(month.month)}{" "}
+              <span className="text-neutral-500">рабочих дней: {month.workingDays}</span>
             </h3>
             <div className="mt-1 grid grid-cols-7 gap-1">
               {WEEKDAYS.map((weekday, index) => (
@@ -101,7 +103,7 @@ export function MonthsGrid({
                     role="gridcell"
                     tabIndex={focusedDate === day.date ? 0 : -1}
                     aria-selected={Boolean(period) || selected}
-                    aria-label={`${day.dayOfMonth} ${month.month}${kindLabel[day.kind] ?? ""}`}
+                    aria-label={`${monthName(month.month)}, ${day.dayOfMonth}${kindLabel[day.kind] ?? ""}`}
                     onPointerDown={(event) => onBeginDrag(day.date, event)}
                     onFocus={() => onFocusDay(day.date)}
                     className={`relative touch-none border p-1 text-right text-sm ${period ? "border-blue-500 bg-blue-100" : selected ? "border-blue-300 bg-blue-50" : kindClass[day.kind]}`}
