@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { loadProductionCalendar } from "../lib/production-calendar";
+import { loadYearGrid } from "../lib/load-year-grid";
 import { vacationWarnings, yearWarnings } from "../lib/vacation-warnings";
 
 const profile = { mainVacationDays: 28 };
-const calendars = [loadProductionCalendar(2026), loadProductionCalendar(2027)];
+const calendars = [loadYearGrid(2026), loadYearGrid(2027)];
 
 describe("предупреждения правил ТК РФ", () => {
   it("перебор дней года предупреждает, но не блокирует", () => {
@@ -17,7 +17,7 @@ describe("предупреждения правил ТК РФ", () => {
           { start: "2026-07-01", end: "2026-07-31" },
         ],
       },
-      loadProductionCalendar,
+      loadYearGrid,
     );
     expect(warnings.map((w) => w.code)).toContain("over-plan");
   });
@@ -33,7 +33,7 @@ describe("предупреждения правил ТК РФ", () => {
           { start: "2026-08-01", end: "2026-08-13" },
         ],
       },
-      loadProductionCalendar,
+      loadYearGrid,
     );
     expect(warnings.map((w) => w.code)).toContain("no-part-of-14-days");
   });
@@ -41,7 +41,7 @@ describe("предупреждения правил ТК РФ", () => {
   it("напоминание о выплате не позднее чем за 3 дня до начала", () => {
     const warnings = vacationWarnings(
       { year: 2026, asOf: "2026-09-14", profile, periods: [{ start: "2026-10-01", end: "2026-10-14" }] },
-      loadProductionCalendar,
+      loadYearGrid,
     );
     expect(warnings.map((w) => w.code)).toContain("pay-three-days-ahead");
   });
@@ -49,7 +49,7 @@ describe("предупреждения правил ТК РФ", () => {
   it("обычный отпуск в норме не даёт предупреждений", () => {
     const warnings = vacationWarnings(
       { year: 2026, asOf: "2026-09-14", profile, periods: [{ start: "2026-07-01", end: "2026-07-28" }] },
-      loadProductionCalendar,
+      loadYearGrid,
     );
     expect(warnings).toEqual([]);
   });
@@ -58,7 +58,7 @@ describe("предупреждения правил ТК РФ", () => {
     // employmentStart и Периоды прошлого года больше не входят в расчёт: правило убрано целиком.
     const warnings = vacationWarnings(
       { year: 2026, asOf: "2026-03-01", profile, periods: [{ start: "2026-01-05", end: "2026-01-18" }] },
-      loadProductionCalendar,
+      loadYearGrid,
     );
     const codes: string[] = warnings.map((warning) => warning.code);
     expect(codes).not.toContain("first-vacation-before-six-months");

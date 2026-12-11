@@ -39,8 +39,14 @@ export default async function CalendarPage() {
   for (const year of [currentYear, currentYear + 1]) {
     try {
       const calendar = loadProductionCalendar(year);
-      grids.push(buildYearGrid(calendar));
-      calendarSources.push({ year, holidays: calendar.holidays, additionalDaysOff: calendar.additionalDaysOff });
+      const grid = buildYearGrid(calendar);
+      grids.push(grid);
+      calendarSources.push({
+        year,
+        holidays: calendar.holidays,
+        additionalDaysOff: calendar.additionalDaysOff,
+        months: grid.months,
+      });
     } catch (error) {
       if (error instanceof MissingProductionCalendarError) missingYears.push(year);
       else throw error;

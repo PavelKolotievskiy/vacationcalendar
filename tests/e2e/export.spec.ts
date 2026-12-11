@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { countPeriodDays } from "../../lib/vacation-calc";
+import { loadYearGrid } from "../../lib/load-year-grid";
 import { calendarFor, currentYear, holidaysIn, monthKey } from "./support/calendar";
 
 async function signIn(page: import("@playwright/test").Page) {
@@ -17,6 +19,7 @@ test("экспорт отдаёт список дней и CSV без денеж
   const start = `${monthKey(year, 1)}-01`;
   const end = `${monthKey(year, 1)}-14`;
   const paidDays = 14 - holidaysIn(calendar!, start, end);
+  const workingDays = countPeriodDays({ start, end }, loadYearGrid).workingDays;
   const januaryWorkingDays = calendar!.workingDaysPerMonth[monthKey(year, 1)];
 
   await signIn(page);
@@ -33,10 +36,10 @@ test("экспорт отдаёт список дней и CSV без денеж
 
   const text = await page.evaluate(() => fetch("/api/export/list").then((response) => response.text()));
   expect(text).toContain(`${start} - ${end}`);
-  expect(text).toContain(`оплачивается ${paidDays}`);
+  expect(text).toContain(`рабочих ${workingDays}, оплачивается ${paidDays}`);
 
   const csv = await page.evaluate(() => fetch("/api/export/csv").then((response) => response.text()));
-  expect(csv).toContain("start,end,selectedDays,paidDays,months,workingDays");
+  expect(csv).toContain("start,end,selectedDays,workingDays,paidDays,months,monthWorkingDays");
   expect(csv).toContain(`${monthKey(year, 1)},${januaryWorkingDays}`);
 
   await page.getByRole("button", { name: "Скачать JPEG" }).click();
@@ -52,6 +55,7 @@ test("экспорт берёт запрошенный год, а не теку�
   const start = `${monthKey(nextYear, 1)}-05`;
   const end = `${monthKey(nextYear, 1)}-09`;
   const paidDays = 5 - holidaysIn(calendar!, start, end);
+  const workingDays = countPeriodDays({ start, end }, loadYearGrid).workingDays;
   const januaryWorkingDays = calendar!.workingDaysPerMonth[monthKey(nextYear, 1)];
 
   await signIn(page);
@@ -68,7 +72,9 @@ test("экспорт берёт запрошенный год, а не теку�
   expect(created).toBe(201);
 
   const csvNextYear = await page.evaluate((year) => fetch(`/api/export/csv?year=${year}`).then((response) => response.text()), nextYear);
-  expect(csvNextYear).toContain(`${start},${end},5,${paidDays},${monthKey(nextYear, 1)},${januaryWorkingDays}`);
+  expect(csvNextYear).toContain(
+    `${start},${end},5,${workingDays},${paidDays},${monthKey(nextYear, 1)},${januaryWorkingDays}`,
+  );
 
   const csvThisYear = await page.evaluate((year) => fetch(`/api/export/csv?year=${year}`).then((response) => response.text()), year);
   expect(csvThisYear).not.toContain(start);

@@ -29,7 +29,7 @@ function statsFor(input: ExportInput, grid: YearGrid) {
     { year: input.year, periods: periodsInYear(input.periods, input.year) },
     (year) => {
       if (year !== grid.year) throw new Error(`Нет данных календаря на ${year} год`);
-      return { year: grid.year, holidays: grid.holidays };
+      return { year: grid.year, holidays: grid.holidays, months: grid.months };
     },
   );
 }
@@ -45,9 +45,10 @@ export function periodListText(input: ExportInput, grid: YearGrid): string {
   const lines = [
     `Периоды отпуска ${input.year} год`,
     ...stats.periods.map(
-      (period) => `${period.start} - ${period.end}: выделено ${period.selectedDays}, оплачивается ${period.paidDays}`,
+      (period) =>
+        `${period.start} - ${period.end}: выделено ${period.selectedDays}, рабочих ${period.workingDays}, оплачивается ${period.paidDays}`,
     ),
-    `Всего: выделено ${stats.selectedDays}, оплачивается ${stats.paidDays}`,
+    `Всего: выделено ${stats.selectedDays}, рабочих ${stats.workingDays}, оплачивается ${stats.paidDays}`,
   ];
   return `${lines.join("\n")}\n`;
 }
@@ -55,13 +56,13 @@ export function periodListText(input: ExportInput, grid: YearGrid): string {
 export function periodListCsv(input: ExportInput, grid: YearGrid): string {
   const stats = statsFor(input, grid);
   const rows = [
-    "start,end,selectedDays,paidDays,months,workingDays",
+    "start,end,selectedDays,workingDays,paidDays,months,monthWorkingDays",
     ...stats.periods.map((period) => {
       const months = monthsTouched(period, grid);
-      const workingDays = months.map(
+      const monthWorkingDays = months.map(
         (month) => grid.months.find((candidate) => candidate.month === month)?.workingDays ?? 0,
       );
-      return `${period.start},${period.end},${period.selectedDays},${period.paidDays},${months.join(";")},${workingDays.join(";")}`;
+      return `${period.start},${period.end},${period.selectedDays},${period.workingDays},${period.paidDays},${months.join(";")},${monthWorkingDays.join(";")}`;
     }),
   ];
   return `${rows.join("\n")}\n`;
