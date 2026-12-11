@@ -68,18 +68,21 @@ export function VacationGrid({
 
   return (
     <section className="select-none">
-      <header>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold">{`Календарь отпусков — ${grid.year}`}</h1>
-            <p className="mt-2 text-neutral-700">
+      <header className="-mx-6 rounded-xl bg-navy-band px-6 py-4 text-white shadow-sm sm:-mx-8 sm:px-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-bold tracking-tight text-white">{`Календарь отпусков — ${grid.year}`}</h1>
+            <p className="mt-1.5 text-sm text-[#c9d6ea]">
               Накопленные дни: {accrued.accruedDays} из {accrued.mainVacationDays}
             </p>
-            {source ? <p className="mt-1 text-sm text-neutral-600">{decreeLine(grid.year, source)}</p> : null}
+            {source ? <p className="mt-1 text-xs text-[#aebfd8]">{decreeLine(grid.year, source)}</p> : null}
           </div>
-          <LogoutButton />
+          <div className="flex flex-col items-end gap-2">
+            <span className="hidden text-base font-bold tracking-wide text-gold xl:block">Даты отпуска</span>
+            <LogoutButton />
+          </div>
         </div>
-        <div className="mt-3">
+        <div className="mt-4">
           <YearTabs
             grids={grids}
             activeYear={grid.year}
@@ -93,7 +96,7 @@ export function VacationGrid({
 
       <CalendarNotices error={error} outOfRange={countedPeriods.length < periods.length} warnings={warnings} />
 
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mt-5 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_384px]">
         <div>
           <div ref={gridRef} onKeyDown={selection.handleKeyDown} onPointerMove={selection.handlePointerMove}>
             <MonthsGrid
@@ -107,14 +110,14 @@ export function VacationGrid({
             />
           </div>
           {hint ? <p className="mt-2 text-sm text-blue-700">{hint}</p> : null}
-          <p className="mt-3 text-sm text-neutral-600">
+          <p className="mt-4 border-t border-cal-border pt-2.5 text-xs leading-5 text-muted">
             {`* — предпраздничные дни, сокращённые на час. Источник: ${
               source ? `${source.transferDecree}, ` : ""
             }ст. 112 ТК РФ.`}
           </p>
         </div>
 
-        <aside className="space-y-4">
+        <aside className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1">
           <VacationDatesPanel grid={grid} stats={stats} salaryValue={salaryValue} holidays={holidays} />
           <LegendPanel
             holidays={source?.holidays ?? []}
@@ -140,7 +143,7 @@ export function VacationGrid({
 
       <AccountPanel />
 
-      <p className="mt-3 text-sm text-neutral-600">
+      <p className="mt-3 text-sm text-muted">
         Перетащи по дням, чтобы отметить отпуск. Клик по отмеченному удаляет его, тяга за синюю грань меняет границу.
       </p>
     </section>

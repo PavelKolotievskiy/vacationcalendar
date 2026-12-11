@@ -40,34 +40,38 @@ export function VacationDatesPanel({
   const totalLoss = money.reduce((sum, item) => sum + item.loss, 0);
 
   return (
-    <section className="border bg-white p-3 text-sm">
-      <h2 className="mb-2 font-medium">Отпуск: периоды и длительность</h2>
+    <section className="rounded-lg border border-card-border bg-white p-4 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <h2 className="mb-3 text-[15px] font-bold text-ink-strong">Отпуск: периоды и длительность</h2>
       {stats.periods.length === 0 ? (
-        <p className="text-neutral-600">Периодов пока нет.</p>
+        <p className="text-muted">Периодов пока нет.</p>
       ) : (
         <>
           <table className="w-full">
             <thead>
-              <tr className="text-left text-xs text-neutral-600">
-                <th className="font-medium">{`Период (${grid.year})`}</th>
-                <th className="text-right font-medium">кал. / раб.</th>
+              <tr className="border-b border-cal-border text-left text-xs text-muted">
+                <th className="pb-1.5 font-medium">{`Период (${grid.year})`}</th>
+                <th className="pb-1.5 text-right font-medium">кал. / раб.</th>
                 {salaryValue ? (
                   <>
-                    <th className="text-right font-medium">отпускные</th>
-                    <th className="text-right font-medium">потеря</th>
+                    <th className="pb-1.5 text-right font-medium">отпускные</th>
+                    <th className="pb-1.5 text-right font-medium">потеря</th>
                   </>
                 ) : null}
               </tr>
             </thead>
             <tbody>
               {stats.periods.map((period, index) => (
-                <tr key={`${period.start}-${period.end}`} data-vacation-period={period.start}>
-                  <td>{range(period.start, period.end)}</td>
-                  <td className="text-right">{`${period.selectedDays} / ${period.workingDays}`}</td>
+                <tr
+                  key={`${period.start}-${period.end}`}
+                  data-vacation-period={period.start}
+                  className={index < stats.periods.length - 1 ? "border-b border-cal-border" : undefined}
+                >
+                  <td className="whitespace-nowrap py-1.5 font-semibold text-accent">{range(period.start, period.end)}</td>
+                  <td className="py-1.5 text-right">{`${period.selectedDays} / ${period.workingDays}`}</td>
                   {salaryValue ? (
                     <>
-                      <td className="text-right">{formatRub(money[index].vacationPay)}</td>
-                      <td className="text-right">
+                      <td className="py-1.5 text-right">{formatRub(money[index].vacationPay)}</td>
+                      <td className="py-1.5 text-right">
                         <span className={money[index].loss < 0 ? "text-green-700" : undefined}>
                           {formatRub(money[index].loss)}
                         </span>
@@ -76,13 +80,13 @@ export function VacationDatesPanel({
                   ) : null}
                 </tr>
               ))}
-              <tr className="border-t font-medium">
-                <td>Итого за год</td>
-                <td className="text-right">{`${stats.selectedDays} / ${stats.workingDays}`}</td>
+              <tr className="border-t-2 border-ink/10 font-semibold text-ink-strong">
+                <td className="py-1.5">Итого за год</td>
+                <td className="py-1.5 text-right">{`${stats.selectedDays} / ${stats.workingDays}`}</td>
                 {salaryValue ? (
                   <>
-                    <td className="text-right">{formatRub(totalVacationPay)}</td>
-                    <td className="text-right">
+                    <td className="py-1.5 text-right">{formatRub(totalVacationPay)}</td>
+                    <td className="py-1.5 text-right">
                       <span className={totalLoss < 0 ? "text-green-700" : undefined}>{formatRub(totalLoss)}</span>
                     </td>
                   </>
@@ -91,7 +95,7 @@ export function VacationDatesPanel({
             </tbody>
           </table>
 
-          <ul className="mt-2 space-y-1 text-xs text-neutral-700">
+          <ul className="mt-3 space-y-1 text-xs leading-5 text-muted">
             <li>{`Календарных дней отпуска — ${stats.selectedDays}`}</li>
             <li>{`Рабочих дней — ${stats.workingDays}`}</li>
             <li>{`Оплачивается — ${stats.paidDays}`}</li>

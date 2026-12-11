@@ -46,14 +46,14 @@ export function MoneyPanel({
     : 0;
 
   return (
-    <section className="mt-4 border p-3">
-      <h2 className="font-medium">Оклад</h2>
-      <p className="mt-1 text-sm text-neutral-600">
+    <section className="mt-5 rounded-lg border border-card-border bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <h2 className="text-[15px] font-semibold text-ink-strong">Оклад</h2>
+      <p className="mt-1 text-sm text-muted">
         Введи месячный оклад, чтобы увидеть отпускные. Он остаётся в этом браузере и никуда не отправляется.
       </p>
-      <div className="mt-2 flex items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <input
-          className="border p-2 w-40"
+          className="w-40 rounded-md border border-cal-border px-3 py-2 text-sm focus-visible:border-vacation-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-vacation-ink/30"
           type="number"
           min={1}
           value={salary}
@@ -61,7 +61,7 @@ export function MoneyPanel({
           placeholder="Оклад, ₽"
           data-salary
         />
-        <span className="text-sm text-neutral-600">
+        <span className="text-sm text-muted">
           {salaryError || (salaryValue ? `средний дневной заработок ${formatRub(averageDailyEarnings(salaryValue))}` : "")}
         </span>
       </div>
@@ -82,13 +82,13 @@ export function MoneyPanel({
               </p>
             </>
           ) : (
-            <p className="text-neutral-600">Периодов пока нет.</p>
+            <p className="text-muted">Периодов пока нет.</p>
           )}
           <details className="mt-3">
             <summary className="cursor-pointer font-medium">Справочно: если взять отпуск на весь месяц</summary>
             <table className="mt-2 w-full text-sm">
               <thead>
-                <tr className="text-left text-neutral-600">
+                <tr className="text-left text-muted">
                   <th className="font-medium">Месяц</th>
                   <th className="font-medium">раб. дней</th>
                   <th className="font-medium">отпускные</th>
@@ -108,16 +108,16 @@ export function MoneyPanel({
                 ))}
               </tbody>
             </table>
-            <p className="mt-2 text-neutral-600">
+            <p className="mt-2 text-muted">
               Отрицательная потеря — выгода: отпускные больше оплаты этих рабочих дней.
             </p>
-            <p className="mt-1 text-neutral-600">
+            <p className="mt-1 text-muted">
               Метод: стоимость рабочего дня = Оклад / рабочие дни месяца, отпускные = Оклад / 29,3 на оплачиваемые дни.
             </p>
           </details>
         </div>
       ) : (
-        <p className="mt-2 text-sm text-neutral-600">Введите оклад, чтобы увидеть отпускные и потерю.</p>
+        <p className="mt-2 text-sm text-muted">Введите оклад, чтобы увидеть отпускные и потерю.</p>
       )}
     </section>
   );

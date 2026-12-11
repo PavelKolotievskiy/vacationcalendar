@@ -40,7 +40,6 @@ export function useYearView({
     () =>
       yearWarnings({
         year,
-        asOf: profile.asOf,
         mainVacationDays: profile.mainVacationDays,
         periods,
         calendars,

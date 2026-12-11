@@ -56,9 +56,9 @@ export default async function CalendarPage() {
   }
 
   return (
-    <main className="p-8">
+    <main className="mx-auto w-full max-w-[1344px] p-6 sm:p-8">
       {missingYears.length > 0 ? (
-        <p className="mb-4 border border-red-300 bg-red-50 p-3 text-red-700">
+        <p className="mb-4 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
           Нет данных производственного календаря на {missingYears.join(", ")} год. Расчёты для этих годов недоступны.
         </p>
       ) : null}
@@ -70,7 +70,6 @@ export default async function CalendarPage() {
         profile={{
           employmentStart: profile.employmentStart.toISOString().slice(0, 10),
           mainVacationDays: profile.mainVacationDays,
-          asOf: today,
         }}
         accrued={{ accruedDays: accrual.accruedDays, mainVacationDays: accrual.mainVacationDays }}
       />
