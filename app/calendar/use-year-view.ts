@@ -41,7 +41,6 @@ export function useYearView({
       yearWarnings({
         year,
         asOf: profile.asOf,
-        employmentStart: profile.employmentStart,
         mainVacationDays: profile.mainVacationDays,
         periods,
         calendars,

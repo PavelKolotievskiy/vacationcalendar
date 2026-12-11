@@ -7,21 +7,15 @@ import {
 } from "./vacation-calc";
 import { yearVacationStats } from "./vacation-stats";
 
-export type WarningCode =
-  | "over-plan"
-  | "no-part-of-14-days"
-  | "first-vacation-before-six-months"
-  | "two-years-without-vacation"
-  | "pay-three-days-ahead";
+export type WarningCode = "over-plan" | "no-part-of-14-days" | "pay-three-days-ahead";
 
 export type VacationWarning = { code: WarningCode; message: string };
 
 export type WarningInput = {
   year: number;
   asOf: string;
-  profile: { employmentStart: string; mainVacationDays: number };
+  profile: { mainVacationDays: number };
   periods: DateRange[];
-  previousYearPeriods?: DateRange[];
 };
 
 const MIN_PART_DAYS = 14;
@@ -46,28 +40,6 @@ export function vacationWarnings(input: WarningInput, calendars: CalendarLookup)
     });
   }
 
-  const sixMonthsAfterStart = new Date(`${input.profile.employmentStart}T00:00:00Z`);
-  sixMonthsAfterStart.setUTCMonth(sixMonthsAfterStart.getUTCMonth() + 6);
-
-  for (const period of input.periods) {
-    if (new Date(`${period.start}T00:00:00Z`) < sixMonthsAfterStart) {
-      warnings.push({
-        code: "first-vacation-before-six-months",
-        message: `${period.start}: отпуск начинается раньше 6 месяцев непрерывной работы после даты трудоустройства`,
-      });
-      break;
-    }
-  }
-
-  const previousYearStart = `${input.year - 1}-01-01`;
-  const workedThroughPreviousYear = input.profile.employmentStart <= previousYearStart;
-  if (workedThroughPreviousYear && input.previousYearPeriods !== undefined && input.previousYearPeriods.length === 0) {
-    warnings.push({
-      code: "two-years-without-vacation",
-      message: `В ${input.year - 1} году нет ни одного периода отпуска: два года без отпуска запрещены`,
-    });
-  }
-
   for (const period of input.periods) {
     if (period.start > input.asOf) {
       warnings.push({
@@ -83,13 +55,15 @@ export function vacationWarnings(input: WarningInput, calendars: CalendarLookup)
 export type YearWarningsInput = {
   year: number;
   asOf: string;
-  employmentStart: string;
   mainVacationDays: number;
   periods: DateRange[];
   calendars: CalendarLike[];
 };
 
-/** Предупреждения для года: Период через границу года попадает в оба года. */
+/**
+ * Предупреждения для года: Период через границу года попадает в оба года.
+ * Право на отпуск и пропущенные годы не оцениваются — это решение работника и работодателя.
+ */
 export function yearWarnings(input: YearWarningsInput): VacationWarning[] {
   const lookup: CalendarLookup = (candidateYear) => {
     const calendar = input.calendars.find((candidate) => candidate.year === candidateYear);
@@ -100,15 +74,13 @@ export function yearWarnings(input: YearWarningsInput): VacationWarning[] {
     input.periods,
     input.calendars.map((calendar) => calendar.year),
   );
-  const inYear = (candidateYear: number) => counted.filter((period) => periodOverlapsYear(period, candidateYear));
 
   return vacationWarnings(
     {
       year: input.year,
       asOf: input.asOf,
-      profile: { employmentStart: input.employmentStart, mainVacationDays: input.mainVacationDays },
-      periods: inYear(input.year),
-      previousYearPeriods: inYear(input.year - 1),
+      profile: { mainVacationDays: input.mainVacationDays },
+      periods: counted.filter((period) => periodOverlapsYear(period, input.year)),
     },
     lookup,
   );
