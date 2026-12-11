@@ -62,7 +62,7 @@ export function useYearView({
     () =>
       calendar
         ? yearVacationStats({ year, periods: countedPeriods }, lookupCalendar)
-        : { year, selectedDays: 0, paidDays: 0, periods: [] },
+        : { year, selectedDays: 0, workingDays: 0, paidDays: 0, periods: [] },
     [calendar, year, countedPeriods, lookupCalendar],
   );
 

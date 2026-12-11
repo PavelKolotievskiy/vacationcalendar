@@ -8,6 +8,8 @@ const grid2026 = buildYearGrid(calendar2026);
 const january = grid2026.months[0];
 const july = grid2026.months.find((month) => month.month === "2026-07")!;
 
+const calendar2026Like = { year: 2026, holidays: calendar2026.holidays, months: grid2026.months };
+
 describe("экономика месяца", () => {
   it("стоимость рабочего дня = Оклад / рабочие дни месяца", () => {
     expect(monthEconomics({ salary: 100_000, month: january, holidays: calendar2026.holidays }).costOfWorkingDay).toBe(6666.67);
@@ -31,16 +33,13 @@ describe("экономика месяца", () => {
 
 describe("потеря по Периоду", () => {
   const economicsFor = (start: string, end: string) =>
-    periodEconomics({
-      salary: 100_000,
-      period: { start, end },
-      months: grid2026.months,
-      holidays: calendar2026.holidays,
-    });
+    periodEconomics({ salary: 100_000, period: { start, end }, calendar: calendar2026Like });
 
   it("считает зарплату только за рабочие дни, попавшие в Период", () => {
     const july = economicsFor("2026-07-01", "2026-07-14");
+    expect(july.selectedDays).toBe(14);
     expect(july.workingDays).toBe(10);
+    expect(july.paidDays).toBe(14);
     expect(july.vacationPay).toBe(47781.58);
     expect(july.loss).toBe(-4303.32);
   });
@@ -48,6 +47,7 @@ describe("потеря по Периоду", () => {
   it("январский Период из праздников почти не теряет", () => {
     const january = economicsFor("2026-01-01", "2026-01-14");
     expect(january.workingDays).toBe(3);
+    expect(january.paidDays).toBe(6);
     expect(january.loss).toBe(-477.82);
   });
 
@@ -55,5 +55,11 @@ describe("потеря по Периоду", () => {
     const january = economicsFor("2026-01-12", "2026-01-25");
     expect(january.workingDays).toBe(10);
     expect(january.loss).toBe(18885.09);
+  });
+
+  it("рабочие дни Периода приходят из того же подсчёта, что и статистика", () => {
+    const july = economicsFor("2026-07-01", "2026-07-14");
+    expect(july.workingDays).toBe(10);
+    expect(july.selectedDays).toBe(14);
   });
 });

@@ -53,8 +53,7 @@ export function MoneyPanel({
               const economics = periodEconomics({
                 salary: salaryValue,
                 period,
-                months: grid.months,
-                holidays,
+                calendar: { year: grid.year, holidays, months: grid.months },
               });
               return (
                 <li key={`pay-${period.start}-${period.end}`} data-period-economics={period.start}>

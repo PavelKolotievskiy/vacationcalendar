@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { countPeriodDays } from "../../lib/vacation-calc";
+import { loadYearGrid } from "../../lib/load-year-grid";
 import { calendarFor, currentYear, holidaysIn, monthKey } from "./support/calendar";
 
-test("панель статистики года показывает выделенные и оплачиваемые дни", async ({ page }) => {
+test("панель статистики года показывает календарные, рабочие и оплачиваемые дни", async ({ page }) => {
   const year = currentYear();
   const calendar = calendarFor(year);
   test.skip(!calendar, `нет данных календаря на ${year} год`);
@@ -9,6 +11,7 @@ test("панель статистики года показывает выдел
   const start = `${monthKey(year, 1)}-01`;
   const end = `${monthKey(year, 1)}-14`;
   const paidDays = 14 - holidaysIn(calendar!, start, end);
+  const workingDays = countPeriodDays({ start, end }, loadYearGrid).workingDays;
 
   await page.goto("/login");
   await page.getByPlaceholder("Email").fill(`pavel-${Date.now()}@example.com`);
@@ -28,6 +31,7 @@ test("панель статистики года показывает выдел
   expect(created).toBe(201);
 
   await page.goto("/calendar");
-  await expect(page.getByText(`Выделено 14 дней, оплачивается ${paidDays}`)).toBeVisible();
+  await expect(page.getByText(`Выделено 14 кал. / ${workingDays} раб. дней`)).toBeVisible();
+  await expect(page.getByText(`Оплачивается — ${paidDays}`)).toBeVisible();
   await expect(page.getByText(`праздничных дней внутри ${14 - paidDays}`)).toBeVisible();
 });
