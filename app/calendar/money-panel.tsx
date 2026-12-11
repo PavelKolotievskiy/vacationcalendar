@@ -3,6 +3,7 @@
 import type { YearGrid } from "@/lib/year-grid";
 import type { YearStats } from "@/lib/vacation-stats";
 import { periodEconomics, rankMonths } from "@/lib/month-economics";
+import { monthName } from "@/lib/month-names";
 import { formatRub } from "@/lib/money-format";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
 
@@ -22,6 +23,7 @@ export function MoneyPanel({
   holidays: string[];
 }) {
   const monthRanking = salaryValue ? rankMonths({ salary: salaryValue, months: grid.months, holidays }) : [];
+  const worstMonth = monthRanking[0];
   const salaryError =
     salary !== "" && (!Number.isFinite(salaryValue) || salaryValue <= 0) ? "Оклад должен быть положительным числом" : "";
 
@@ -75,18 +77,18 @@ export function MoneyPanel({
             data-month={economics.month}
             className={`border p-2 text-sm ${index === 0 ? "border-red-400 bg-red-50" : index >= 9 ? "border-green-400 bg-green-50" : "border-neutral-200"}`}
           >
-            <div className="font-medium">{economics.month}</div>
+            <div className="font-medium">{monthName(economics.month)}</div>
             <div>{`рабочих дней: ${economics.workingDays}`}</div>
             <div>{`стоимость рабочего дня: ${formatRub(economics.costOfWorkingDay)}`}</div>
             <div>{`потеря: ${formatRub(economics.loss)}`}</div>
           </div>
         ))}
       </div>
-      {salaryValue ? (
+      {worstMonth ? (
         <p className="mt-2 text-sm text-neutral-600">
-          Худший месяц {monthRanking[0]?.month}: потеря {formatRub(monthRanking[0]?.loss ?? 0)}. Суммы до налога; после
-          НДФЛ 13% примерно {formatRub((monthRanking[0]?.loss ?? 0) * 0.87)}. Метод: стоимость рабочего дня = Оклад /
-          рабочие дни месяца, отпускные = Оклад / 29,3 на оплачиваемые дни.
+          Худший месяц {monthName(worstMonth.month)}: потеря {formatRub(worstMonth.loss)}. Суммы до налога; после НДФЛ
+          13% примерно {formatRub(worstMonth.loss * 0.87)}. Метод: стоимость рабочего дня = Оклад / рабочие дни месяца,
+          отпускные = Оклад / 29,3 на оплачиваемые дни.
         </p>
       ) : null}
     </section>

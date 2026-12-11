@@ -3,6 +3,7 @@
 import { jsPDF } from "jspdf";
 import { DEFAULT_JPEG_LAYOUT, jpegCanvasSize, monthPlacement, weekdaySlot } from "@/lib/export-image";
 import { WEEKDAYS, type YearGrid } from "@/lib/year-grid";
+import { monthName } from "@/lib/month-names";
 import { formatRub } from "@/lib/money-format";
 import type { YearStats } from "@/lib/vacation-stats";
 import { vacationPay } from "@/lib/vacation-pay";
@@ -38,7 +39,7 @@ export function ExportPanel({
 
       context.fillStyle = "#111111";
       context.font = "14px sans-serif";
-      context.fillText(`${month.month} (рабочих ${month.workingDays})`, left, top + 14);
+      context.fillText(`${monthName(month.month)} (рабочих ${month.workingDays})`, left, top + 14);
 
       context.font = "11px sans-serif";
       WEEKDAYS.forEach((weekday, weekdayIndex) => {
