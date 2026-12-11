@@ -2,10 +2,15 @@
 
 import type { YearGrid } from "@/lib/year-grid";
 import type { YearStats } from "@/lib/vacation-stats";
-import { periodEconomics, rankMonths } from "@/lib/month-economics";
-import { monthName } from "@/lib/month-names";
+import { monthlyEconomics, periodEconomics, worstMonth } from "@/lib/month-economics";
 import { formatRub } from "@/lib/money-format";
+import { monthName } from "@/lib/month-names";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
+
+/** Отрицательная потеря — выгода: знак остаётся, цвет идёт вместе с ним, а не вместо него. */
+function Money({ value }: { value: number }) {
+  return <span className={value < 0 ? "text-green-700" : undefined}>{formatRub(value)}</span>;
+}
 
 export function MoneyPanel({
   salary,
@@ -22,10 +27,23 @@ export function MoneyPanel({
   grid: YearGrid;
   holidays: string[];
 }) {
-  const monthRanking = salaryValue ? rankMonths({ salary: salaryValue, months: grid.months, holidays }) : [];
-  const worstMonth = monthRanking[0];
+  const monthly = salaryValue ? monthlyEconomics({ salary: salaryValue, months: grid.months, holidays }) : [];
+  const worst = worstMonth(monthly);
   const salaryError =
     salary !== "" && (!Number.isFinite(salaryValue) || salaryValue <= 0) ? "Оклад должен быть положительным числом" : "";
+
+  const totalLoss = salaryValue
+    ? stats.periods.reduce(
+        (sum, period) =>
+          sum +
+          periodEconomics({
+            salary: salaryValue,
+            period,
+            calendar: { year: grid.year, holidays, months: grid.months },
+          }).loss,
+        0,
+      )
+    : 0;
 
   return (
     <section className="mt-4 border p-3">
@@ -49,48 +67,58 @@ export function MoneyPanel({
       </div>
       {salaryValue ? (
         <div className="mt-2 space-y-1 text-sm">
-          <p className="font-medium">Отпускные и потеря по каждому Периоду</p>
-          <ul className="space-y-1">
-            {stats.periods.map((period) => {
-              const economics = periodEconomics({
-                salary: salaryValue,
-                period,
-                calendar: { year: grid.year, holidays, months: grid.months },
-              });
-              return (
-                <li key={`pay-${period.start}-${period.end}`} data-period-economics={period.start}>
-                  {`${period.start} — ${period.end}: отпускные ${formatRub(economics.vacationPay)}, потеря ${formatRub(economics.loss)}`}
-                </li>
-              );
-            })}
-          </ul>
-          <p>{`Всего отпускных: ${formatRub(vacationPay({ salary: salaryValue, paidDays: stats.paidDays }))}`}</p>
-          <p className="pt-2 font-medium">Если взять отпуск на весь месяц</p>
+          {worst ? (
+            <p>
+              {`Худший месяц для отпуска — ${monthName(worst.month)}: `}
+              <Money value={worst.loss} />
+              {`. Суммы до налога; после НДФЛ 13% примерно ${formatRub(worst.loss * 0.87)}.`}
+            </p>
+          ) : null}
+          {stats.periods.length > 0 ? (
+            <>
+              <p>{`Всего отпускных: ${formatRub(vacationPay({ salary: salaryValue, paidDays: stats.paidDays }))}`}</p>
+              <p>
+                Всего потери: <Money value={totalLoss} />
+              </p>
+            </>
+          ) : (
+            <p className="text-neutral-600">Периодов пока нет.</p>
+          )}
+          <details className="mt-3">
+            <summary className="cursor-pointer font-medium">Справочно: если взять отпуск на весь месяц</summary>
+            <table className="mt-2 w-full text-sm">
+              <thead>
+                <tr className="text-left text-neutral-600">
+                  <th className="font-medium">Месяц</th>
+                  <th className="font-medium">раб. дней</th>
+                  <th className="font-medium">отпускные</th>
+                  <th className="font-medium">потеря</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthly.map((economics) => (
+                  <tr key={economics.month} data-month={economics.month}>
+                    <td>{monthName(economics.month)}</td>
+                    <td>{economics.workingDays}</td>
+                    <td>{formatRub(economics.vacationPay)}</td>
+                    <td>
+                      <Money value={economics.loss} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-2 text-neutral-600">
+              Отрицательная потеря — выгода: отпускные больше оплаты этих рабочих дней.
+            </p>
+            <p className="mt-1 text-neutral-600">
+              Метод: стоимость рабочего дня = Оклад / рабочие дни месяца, отпускные = Оклад / 29,3 на оплачиваемые дни.
+            </p>
+          </details>
         </div>
       ) : (
-        <p className="mt-2 text-sm text-neutral-600">Без оклада денежные расчёты не показываются.</p>
+        <p className="mt-2 text-sm text-neutral-600">Введите оклад, чтобы увидеть отпускные и потерю.</p>
       )}
-      <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
-        {monthRanking.map((economics, index) => (
-          <div
-            key={economics.month}
-            data-month={economics.month}
-            className={`border p-2 text-sm ${index === 0 ? "border-red-400 bg-red-50" : index >= 9 ? "border-green-400 bg-green-50" : "border-neutral-200"}`}
-          >
-            <div className="font-medium">{monthName(economics.month)}</div>
-            <div>{`рабочих дней: ${economics.workingDays}`}</div>
-            <div>{`стоимость рабочего дня: ${formatRub(economics.costOfWorkingDay)}`}</div>
-            <div>{`потеря: ${formatRub(economics.loss)}`}</div>
-          </div>
-        ))}
-      </div>
-      {worstMonth ? (
-        <p className="mt-2 text-sm text-neutral-600">
-          Худший месяц {monthName(worstMonth.month)}: потеря {formatRub(worstMonth.loss)}. Суммы до налога; после НДФЛ
-          13% примерно {formatRub(worstMonth.loss * 0.87)}. Метод: стоимость рабочего дня = Оклад / рабочие дни месяца,
-          отпускные = Оклад / 29,3 на оплачиваемые дни.
-        </p>
-      ) : null}
     </section>
   );
 }

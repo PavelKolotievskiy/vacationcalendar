@@ -63,7 +63,7 @@ export function MonthsGrid({
   const periodAt = (date: string) => periods.find((period) => date >= period.start && date <= period.end);
 
   return (
-    <div className="mt-4 grid grid-cols-1 items-start gap-4 md:grid-cols-3" role="grid" aria-label={`Календарь ${grid.year} года`}>
+    <div className="mt-4 grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3" role="grid" aria-label={`Календарь ${grid.year} года`}>
       {grid.months.map((month) => {
         const offset = mondayFirstOffset(month.days[0].date);
         return (

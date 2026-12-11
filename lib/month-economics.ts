@@ -37,8 +37,28 @@ export function monthEconomics({ salary, month, holidays }: { salary: number; mo
   };
 }
 
-export function rankMonths({ salary, months, holidays }: { salary: number; months: GridMonth[]; holidays: string[] }): MonthEconomics[] {
-  return months.map((month) => monthEconomics({ salary, month, holidays })).sort((a, b) => b.loss - a.loss);
+/** Экономика всех месяцев года в календарном порядке: январь → декабрь. */
+export function monthlyEconomics({
+  salary,
+  months,
+  holidays,
+}: {
+  salary: number;
+  months: GridMonth[];
+  holidays: string[];
+}): MonthEconomics[] {
+  return months.map((month) => monthEconomics({ salary, month, holidays }));
+}
+
+/** Самый дорогой для отпуска месяц: максимум потери, при равенстве — самый ранний по календарю. */
+export function worstMonth(months: MonthEconomics[]): MonthEconomics | undefined {
+  let worst: MonthEconomics | undefined;
+  for (const economics of months) {
+    if (!worst || economics.loss > worst.loss || (economics.loss === worst.loss && economics.month < worst.month)) {
+      worst = economics;
+    }
+  }
+  return worst;
 }
 
 export type PeriodEconomics = {
