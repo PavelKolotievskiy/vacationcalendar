@@ -16,7 +16,8 @@
     "postinstall": "prisma generate",
     "db:up": "docker compose up -d db",
     "db:migrate": "prisma migrate dev",
-    "db:push": "prisma db push"
+    "db:push": "prisma db push",
+    "db:merge-periods": "tsx scripts/merge-adjacent-periods.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

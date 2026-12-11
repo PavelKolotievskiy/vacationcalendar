@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/current-user";
 import { InvalidPeriodInputError, PeriodOverlapError } from "@/lib/period-input";
-import { deleteVacationPeriod, PeriodNotFoundError, updateVacationPeriod } from "@/lib/vacation-periods";
+import {
+  deleteVacationPeriod,
+  listVacationPeriods,
+  PeriodNotFoundError,
+  toPeriodDto,
+  updateVacationPeriod,
+} from "@/lib/vacation-periods";
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser();
@@ -12,12 +18,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!start || !end) return NextResponse.json({ error: "Нужны даты начала и окончания" }, { status: 400 });
 
   try {
-    const period = await updateVacationPeriod(user.id, id, { start, end });
-    return NextResponse.json({
-      id: period.id,
-      start: period.startDate.toISOString().slice(0, 10),
-      end: period.endDate.toISOString().slice(0, 10),
-    });
+    await updateVacationPeriod(user.id, id, { start, end });
+    // Список целиком: после склейки клиент не должен сам угадывать, какие Периоды исчезли.
+    const periods = await listVacationPeriods(user.id);
+    return NextResponse.json({ periods: periods.map(toPeriodDto) });
   } catch (error) {
     if (error instanceof InvalidPeriodInputError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
