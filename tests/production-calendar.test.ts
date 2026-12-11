@@ -68,6 +68,38 @@ describe("production calendar data", () => {
     expect(february.workingDays).toBe(19);
   });
 
+  it("2027: сокращённые предпраздничные дни — ровно четыре даты", () => {
+    expect([...loadProductionCalendar(2027).preholidayShortened].sort()).toEqual([
+      "2027-02-20",
+      "2027-04-30",
+      "2027-06-11",
+      "2027-11-03",
+    ]);
+  });
+
+  it("2026: набор сокращённых предпраздничных дней не изменился", () => {
+    expect([...loadProductionCalendar(2026).preholidayShortened].sort()).toEqual([
+      "2026-04-30",
+      "2026-05-08",
+      "2026-06-11",
+      "2026-11-03",
+    ]);
+  });
+
+  for (const year of [2026, 2027]) {
+    it(`${year}: каждый сокращённый предпраздничный день — рабочий в сетке`, () => {
+      const calendar = loadProductionCalendar(year);
+      const kindByDate = new Map(
+        buildYearGrid(calendar)
+          .months.flatMap((month) => month.days)
+          .map((day) => [day.date, day.kind]),
+      );
+      for (const date of calendar.preholidayShortened) {
+        expect(kindByDate.get(date), date).toBe("working");
+      }
+    });
+  }
+
   it("a year without calendar data is reported instead of silently miscalculating", () => {
     const error = captureError(() => loadProductionCalendar(2030));
     expect(error?.message).toContain("2030");
