@@ -5,6 +5,7 @@ export type CalendarData = {
   year: number;
   holidays: string[];
   additionalDaysOff: string[];
+  preholidayShortened: string[];
   workingDaysPerMonth: Record<string, number>;
 };
 

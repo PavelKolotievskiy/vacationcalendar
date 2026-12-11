@@ -19,9 +19,23 @@ test("годовые сетки текущего и следующего год�
   await expect(page.locator(`[data-day="${year}-01-01"][data-kind="holiday"]`)).toBeVisible();
   await expect(page.locator('[data-kind="transferredDayOff"]').first()).toBeVisible();
   await expect(page.locator('[data-kind="working"]').first()).toBeVisible();
-  await expect(
-    page.getByText(`рабочих дней: ${calendar!.workingDaysPerMonth[monthKey(year, 1)]}`).first(),
-  ).toBeVisible();
+  const januaryWorking = calendar!.workingDaysPerMonth[monthKey(year, 1)];
+  await expect(page.getByText(`${januaryWorking} раб. / ${31 - januaryWorking} вых.`).first()).toBeVisible();
+});
+
+test("сокращённый предпраздничный день помечен звёздочкой", async ({ page }) => {
+  const year = currentYear();
+  const calendar = calendarFor(year);
+  const shortened = calendar?.preholidayShortened?.[0];
+  test.skip(!shortened, `нет сокращённых дней на ${year} год`);
+
+  await page.goto("/login");
+  await page.getByPlaceholder("Email").fill(`pavel-${Date.now()}@example.com`);
+  await page.getByPlaceholder("Пароль").fill("s3cret-pass");
+  await page.getByRole("button", { name: "Зарегистрироваться" }).click();
+  await expect(page.getByRole("heading", { name: "Календарь отпусков" })).toBeVisible();
+
+  await expect(page.locator(`[data-day="${shortened}"][data-shortened="true"]`)).toBeVisible();
 });
 
 test("неделя начинается с понедельника: выходные в двух правых столбцах", async ({ page }) => {
