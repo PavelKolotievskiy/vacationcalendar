@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { buildYearGrid } from "../../lib/year-grid";
 import { loadProductionCalendar } from "../../lib/production-calendar";
-import { rankMonths, type MonthEconomics } from "../../lib/month-economics";
+import { monthlyEconomics, worstMonth } from "../../lib/month-economics";
 import { monthName } from "../../lib/month-names";
 import { formatRub } from "../../lib/money-format";
 import { calendarFor, currentYear } from "./support/calendar";
@@ -12,7 +12,7 @@ test("шкала невыгодных месяцев показывает худ
   test.skip(!calendar, `нет данных календаря на ${year} год`);
 
   const grid = buildYearGrid(loadProductionCalendar(year));
-  const worst: MonthEconomics = rankMonths({ salary: 100_000, months: grid.months, holidays: calendar!.holidays })[0];
+  const worst = worstMonth(monthlyEconomics({ salary: 100_000, months: grid.months, holidays: calendar!.holidays }))!;
 
   await page.goto("/login");
   await page.getByPlaceholder("Email").fill(`pavel-${Date.now()}@example.com`);
@@ -26,4 +26,9 @@ test("шкала невыгодных месяцев показывает худ
 
   await page.getByText("Справочно: если взять отпуск на весь месяц").click();
   await expect(page.locator(`[data-month="${worst.month}"]`)).toContainText(formatRub(worst.loss));
+
+  const order = await page
+    .locator("[data-month]")
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-month")));
+  expect(order).toEqual(Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`));
 });

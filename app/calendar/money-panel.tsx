@@ -2,7 +2,7 @@
 
 import type { YearGrid } from "@/lib/year-grid";
 import type { YearStats } from "@/lib/vacation-stats";
-import { periodEconomics, rankMonths } from "@/lib/month-economics";
+import { monthlyEconomics, periodEconomics, worstMonth } from "@/lib/month-economics";
 import { formatRub } from "@/lib/money-format";
 import { monthName } from "@/lib/month-names";
 import { averageDailyEarnings, vacationPay } from "@/lib/vacation-pay";
@@ -27,8 +27,8 @@ export function MoneyPanel({
   grid: YearGrid;
   holidays: string[];
 }) {
-  const monthRanking = salaryValue ? rankMonths({ salary: salaryValue, months: grid.months, holidays }) : [];
-  const worstMonth = monthRanking[0];
+  const monthly = salaryValue ? monthlyEconomics({ salary: salaryValue, months: grid.months, holidays }) : [];
+  const worst = worstMonth(monthly);
   const salaryError =
     salary !== "" && (!Number.isFinite(salaryValue) || salaryValue <= 0) ? "Оклад должен быть положительным числом" : "";
 
@@ -67,11 +67,11 @@ export function MoneyPanel({
       </div>
       {salaryValue ? (
         <div className="mt-2 space-y-1 text-sm">
-          {worstMonth ? (
+          {worst ? (
             <p>
-              {`Худший месяц для отпуска — ${monthName(worstMonth.month)}: `}
-              <Money value={worstMonth.loss} />
-              {`. Суммы до налога; после НДФЛ 13% примерно ${formatRub(worstMonth.loss * 0.87)}.`}
+              {`Худший месяц для отпуска — ${monthName(worst.month)}: `}
+              <Money value={worst.loss} />
+              {`. Суммы до налога; после НДФЛ 13% примерно ${formatRub(worst.loss * 0.87)}.`}
             </p>
           ) : null}
           {stats.periods.length > 0 ? (
@@ -96,7 +96,7 @@ export function MoneyPanel({
                 </tr>
               </thead>
               <tbody>
-                {monthRanking.map((economics) => (
+                {monthly.map((economics) => (
                   <tr key={economics.month} data-month={economics.month}>
                     <td>{monthName(economics.month)}</td>
                     <td>{economics.workingDays}</td>
