@@ -34,7 +34,7 @@ export function ProfileForm() {
   }
 
   return (
-    <section className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-cal-border bg-white p-4 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+    <section className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-card-border bg-white p-4 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
       <label className="flex items-center gap-2">
         Дата трудоустройства
         <input

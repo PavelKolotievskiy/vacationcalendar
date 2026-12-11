@@ -97,7 +97,7 @@ export function ExportPanel({
   }
 
   const buttonClass =
-    "rounded-md border border-cal-border bg-white px-3 py-1.5 text-sm text-navy transition-colors hover:border-vacation-ink hover:bg-cal-cell";
+    "rounded-md border border-cal-border bg-white px-3 py-1.5 text-sm text-ink-strong transition-colors hover:border-accent hover:bg-cal-cell";
 
   return (
     <div className="mt-4 flex flex-wrap gap-2">

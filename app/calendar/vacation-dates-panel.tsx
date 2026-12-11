@@ -40,8 +40,8 @@ export function VacationDatesPanel({
   const totalLoss = money.reduce((sum, item) => sum + item.loss, 0);
 
   return (
-    <section className="rounded-lg border border-cal-border bg-white p-4 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
-      <h2 className="mb-3 text-[15px] font-bold text-navy">Отпуск: периоды и длительность</h2>
+    <section className="rounded-lg border border-card-border bg-white p-4 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <h2 className="mb-3 text-[15px] font-bold text-ink-strong">Отпуск: периоды и длительность</h2>
       {stats.periods.length === 0 ? (
         <p className="text-muted">Периодов пока нет.</p>
       ) : (
@@ -66,7 +66,7 @@ export function VacationDatesPanel({
                   data-vacation-period={period.start}
                   className={index < stats.periods.length - 1 ? "border-b border-cal-border" : undefined}
                 >
-                  <td className="whitespace-nowrap py-1.5 font-semibold text-navy">{range(period.start, period.end)}</td>
+                  <td className="whitespace-nowrap py-1.5 font-semibold text-accent">{range(period.start, period.end)}</td>
                   <td className="py-1.5 text-right">{`${period.selectedDays} / ${period.workingDays}`}</td>
                   {salaryValue ? (
                     <>
@@ -80,7 +80,7 @@ export function VacationDatesPanel({
                   ) : null}
                 </tr>
               ))}
-              <tr className="border-t-2 border-navy/15 font-semibold text-navy">
+              <tr className="border-t-2 border-ink/10 font-semibold text-ink-strong">
                 <td className="py-1.5">Итого за год</td>
                 <td className="py-1.5 text-right">{`${stats.selectedDays} / ${stats.workingDays}`}</td>
                 {salaryValue ? (

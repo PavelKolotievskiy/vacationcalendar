@@ -5,19 +5,19 @@ import { monthName } from "@/lib/month-names";
 import type { Period } from "./types";
 
 const kindClass: Record<DayKind, string> = {
-  working: "border-cal-border bg-cal-cell text-navy",
-  weekend: "border-cal-border bg-weekend text-navy",
+  working: "border-cal-border bg-cal-cell text-ink",
+  weekend: "border-cal-border bg-weekend text-weekend-ink",
   holiday: "border-cal-border bg-holiday text-holiday-ink",
   transferredDayOff: "border-cal-border bg-holiday text-holiday-ink",
 };
 
-const shortenedClass = "border-shortened-line bg-shortened text-navy";
+const shortenedClass = "border-cal-border bg-shortened text-shortened-ink";
 
 // Штриховка = отпуск: каждая ячейка обведена тёмно-синим, как на макете.
 const periodClass =
-  "border-2 border-vacation-ink bg-[repeating-linear-gradient(45deg,#dce9fb_0,#dce9fb_4px,#93b6e8_4px,#93b6e8_8px)] font-semibold text-vacation-ink";
+  "border-2 border-vacation-line bg-[repeating-linear-gradient(45deg,#d3e4f6_0,#d3e4f6_4px,#98b8e9_4px,#98b8e9_8px)] font-semibold text-vacation-ink";
 
-const selectedClass = "border-cal-border bg-[#dbeafe] text-navy";
+const selectedClass = "border-cal-border bg-[#dbe8fb] text-ink";
 
 const kindLabel: Record<DayKind, string> = {
   working: "",
@@ -89,7 +89,7 @@ export function MonthsGrid({
       {grid.months.map((month) => (
         <div key={month.month} data-month-block={month.month} className="border-t border-cal-border pt-2.5">
           <h3 className="flex items-baseline justify-between gap-2">
-            <span className="text-lg font-bold text-navy">{monthName(month.month)}</span>
+            <span className="text-lg font-bold text-ink-strong">{monthName(month.month)}</span>
             <span className="text-right text-xs text-muted">
               {`${month.workingDays} раб. / ${month.days.length - month.workingDays} вых.`}
             </span>
@@ -106,7 +106,7 @@ export function MonthsGrid({
                     key={`${month.month}-weekday-${weekday}`}
                     scope="col"
                     className={`h-6 border border-cal-border text-xs font-medium leading-none ${
-                      index >= 5 ? "bg-head-weekend text-[#3f506b]" : "bg-head text-[#33425c]"
+                      index >= 5 ? "bg-head-weekend text-ink" : "bg-head text-ink"
                     }`}
                   >
                     {weekday}

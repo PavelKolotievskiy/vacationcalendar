@@ -46,8 +46,8 @@ export function MoneyPanel({
     : 0;
 
   return (
-    <section className="mt-5 rounded-lg border border-cal-border bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
-      <h2 className="text-[15px] font-semibold text-navy">Оклад</h2>
+    <section className="mt-5 rounded-lg border border-card-border bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <h2 className="text-[15px] font-semibold text-ink-strong">Оклад</h2>
       <p className="mt-1 text-sm text-muted">
         Введи месячный оклад, чтобы увидеть отпускные. Он остаётся в этом браузере и никуда не отправляется.
       </p>
