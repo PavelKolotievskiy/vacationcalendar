@@ -60,3 +60,54 @@ describe("Периоды отпуска Пользователя", () => {
     expect(await listVacationPeriods(user.id)).toHaveLength(0);
   });
 });
+
+describe("склейка смежных Периодов", () => {
+  const ranges = async (userId: string) =>
+    (await listVacationPeriods(userId)).map((period) => [isoDate(period.startDate), isoDate(period.endDate)]);
+
+  it("два выделения подряд дают один Период с id второго", async () => {
+    const user = await newUser("pavel@example.com");
+    await createVacationPeriod(user.id, { start: "2026-07-01", end: "2026-07-05" });
+    const second = await createVacationPeriod(user.id, { start: "2026-07-06", end: "2026-07-10" });
+
+    const stored = await listVacationPeriods(user.id);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].id).toBe(second.id);
+    expect(await ranges(user.id)).toEqual([["2026-07-01", "2026-07-10"]]);
+  });
+
+  it("склеивает по цепочке, поглощённых Периодов не остаётся", async () => {
+    const user = await newUser("pavel@example.com");
+    await createVacationPeriod(user.id, { start: "2026-07-01", end: "2026-07-05" });
+    await createVacationPeriod(user.id, { start: "2026-07-11", end: "2026-07-15" });
+    await createVacationPeriod(user.id, { start: "2026-07-06", end: "2026-07-10" });
+
+    expect(await ranges(user.id)).toEqual([["2026-07-01", "2026-07-15"]]);
+  });
+
+  it("изменение границы склеивает с соседом и сохраняет id редактируемого", async () => {
+    const user = await newUser("pavel@example.com");
+    await createVacationPeriod(user.id, { start: "2026-07-01", end: "2026-07-05" });
+    const second = await createVacationPeriod(user.id, { start: "2026-07-11", end: "2026-07-15" });
+
+    const updated = await updateVacationPeriod(user.id, second.id, { start: "2026-07-06", end: "2026-07-15" });
+    expect(updated.id).toBe(second.id);
+    expect(await ranges(user.id)).toEqual([["2026-07-01", "2026-07-15"]]);
+  });
+
+  it("пересечение по-прежнему отклоняется и ничего не меняет", async () => {
+    const user = await newUser("pavel@example.com");
+    await createVacationPeriod(user.id, { start: "2026-07-01", end: "2026-07-05" });
+    await expect(createVacationPeriod(user.id, { start: "2026-07-04", end: "2026-07-10" })).rejects.toThrow();
+
+    expect(await ranges(user.id)).toEqual([["2026-07-01", "2026-07-05"]]);
+  });
+
+  it("склейка работает через границу года", async () => {
+    const user = await newUser("pavel@example.com");
+    await createVacationPeriod(user.id, { start: "2026-12-29", end: "2026-12-31" });
+    await createVacationPeriod(user.id, { start: "2027-01-01", end: "2027-01-02" });
+
+    expect(await ranges(user.id)).toEqual([["2026-12-29", "2027-01-02"]]);
+  });
+});

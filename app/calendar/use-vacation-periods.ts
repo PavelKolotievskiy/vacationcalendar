@@ -27,17 +27,15 @@ export function useVacationPeriods(initialPeriods: Period[]) {
           body: JSON.stringify(ordered),
         });
 
-    const body = (await response.json()) as Period | { error?: string };
+    const body = (await response.json()) as { periods?: Period[]; error?: string };
     if (!response.ok) {
-      setError("error" in body ? body.error ?? "" : "Не удалось сохранить");
+      setError(body.error ?? "Не удалось сохранить");
       return;
     }
 
-    const saved = body as Period;
+    // Сервер отдаёт весь список: после склейки поглощённые Периоды исчезают сами.
     setError("");
-    setPeriods((current) =>
-      periodId ? current.map((period) => (period.id === periodId ? saved : period)) : [...current, saved],
-    );
+    setPeriods(body.periods ?? []);
   }, []);
 
   const remove = useCallback(async (periodId: string) => {

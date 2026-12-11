@@ -34,8 +34,34 @@ test("drag отмечает Период отпуска, он переживае
   await expect(page.locator(`[data-day="${end}"][data-period]`)).toBeVisible();
 });
 
-test("клик по Периоду удаляет его", async ({ page }) => {
+test("два выделения подряд склеиваются в один Период", async ({ page }) => {
   const year = currentYear();
+  test.skip(!calendarFor(year), `нет данных календаря на ${year} год`);
+
+  await signIn(page);
+  await page.goto("/calendar");
+
+  const month = monthKey(year, 7);
+  await dragDays(page, `${month}-06`, `${month}-08`);
+  await expect(page.locator(`[data-day="${month}-08"][data-period]`)).toBeVisible();
+
+  await dragDays(page, `${month}-09`, `${month}-12`);
+  // Ждём ответ на сохранение: до него в сетке ещё два Периода.
+  await expect(page.locator(`[data-day="${month}-12"][data-period]`)).toBeVisible();
+
+  const periodIds: (string | null)[] = [];
+  for (const day of ["06", "07", "08", "09", "10", "11", "12"]) {
+    periodIds.push(await page.locator(`[data-day="${month}-${day}"]`).getAttribute("data-period"));
+  }
+  expect(new Set(periodIds).size).toBe(1);
+  expect(periodIds[0]).not.toBeNull();
+
+  await page.reload();
+  await expect(page.locator(`[data-day="${month}-06"][data-period]`)).toBeVisible();
+  await expect(page.locator(`[data-day="${month}-12"][data-period]`)).toBeVisible();
+});
+
+test("клик по Периоду удаляет его", async ({ page }) => {  const year = currentYear();
   test.skip(!calendarFor(year), `нет данных календаря на ${year} год`);
 
   await signIn(page);
