@@ -22,6 +22,8 @@ test("шкала невыгодных месяцев показывает худ
   await page.goto("/calendar");
 
   await page.getByPlaceholder("Оклад, ₽").fill("100000");
-  await expect(page.getByText(`Худший месяц ${monthName(worst.month)}`)).toBeVisible();
-  await expect(page.locator(`[data-month="${worst.month}"]`)).toContainText(`потеря: ${formatRub(worst.loss)}`);
+  await expect(page.getByText(`Худший месяц для отпуска — ${monthName(worst.month)}`)).toBeVisible();
+
+  await page.getByText("Справочно: если взять отпуск на весь месяц").click();
+  await expect(page.locator(`[data-month="${worst.month}"]`)).toContainText(formatRub(worst.loss));
 });

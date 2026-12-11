@@ -32,7 +32,7 @@ test("PDF с суммами доступен только при введённ�
   await page.reload();
 
   await expect(page.getByRole("button", { name: "Скачать PDF без сумм" })).toBeVisible();
-  await expect(page.getByText("Без оклада денежные расчёты не показываются")).toBeVisible();
+  await expect(page.getByText("Введите оклад, чтобы увидеть отпускные и потерю")).toBeVisible();
 
   await page.getByRole("button", { name: "Скачать PDF без сумм" }).click();
 
