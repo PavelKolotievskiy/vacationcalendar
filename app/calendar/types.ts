@@ -15,4 +15,4 @@ export type CalendarSource = {
   preholidayShortened: string[];
 };
 
-export type Profile = { employmentStart: string; mainVacationDays: number; asOf: string };
+export type Profile = { employmentStart: string; mainVacationDays: number };

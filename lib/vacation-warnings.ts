@@ -7,13 +7,12 @@ import {
 } from "./vacation-calc";
 import { yearVacationStats } from "./vacation-stats";
 
-export type WarningCode = "over-plan" | "no-part-of-14-days" | "pay-three-days-ahead";
+export type WarningCode = "over-plan" | "no-part-of-14-days";
 
 export type VacationWarning = { code: WarningCode; message: string };
 
 export type WarningInput = {
   year: number;
-  asOf: string;
   profile: { mainVacationDays: number };
   periods: DateRange[];
 };
@@ -40,21 +39,11 @@ export function vacationWarnings(input: WarningInput, calendars: CalendarLookup)
     });
   }
 
-  for (const period of input.periods) {
-    if (period.start > input.asOf) {
-      warnings.push({
-        code: "pay-three-days-ahead",
-        message: `${period.start}: отпускные должны быть выплачены не позднее чем за 3 дня до начала`,
-      });
-    }
-  }
-
   return warnings;
 }
 
 export type YearWarningsInput = {
   year: number;
-  asOf: string;
   mainVacationDays: number;
   periods: DateRange[];
   calendars: CalendarLike[];
@@ -78,7 +67,6 @@ export function yearWarnings(input: YearWarningsInput): VacationWarning[] {
   return vacationWarnings(
     {
       year: input.year,
-      asOf: input.asOf,
       profile: { mainVacationDays: input.mainVacationDays },
       periods: counted.filter((period) => periodOverlapsYear(period, input.year)),
     },

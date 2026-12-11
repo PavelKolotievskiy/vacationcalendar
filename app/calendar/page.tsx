@@ -70,7 +70,6 @@ export default async function CalendarPage() {
         profile={{
           employmentStart: profile.employmentStart.toISOString().slice(0, 10),
           mainVacationDays: profile.mainVacationDays,
-          asOf: today,
         }}
         accrued={{ accruedDays: accrual.accruedDays, mainVacationDays: accrual.mainVacationDays }}
       />
