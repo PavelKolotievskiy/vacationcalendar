@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { buildYearGrid } from "../../lib/year-grid";
 import { loadProductionCalendar } from "../../lib/production-calendar";
 import { rankMonths, type MonthEconomics } from "../../lib/month-economics";
+import { monthName } from "../../lib/month-names";
 import { formatRub } from "../../lib/money-format";
 import { calendarFor, currentYear } from "./support/calendar";
 
@@ -21,6 +22,6 @@ test("шкала невыгодных месяцев показывает худ
   await page.goto("/calendar");
 
   await page.getByPlaceholder("Оклад, ₽").fill("100000");
-  await expect(page.getByText(`Худший месяц ${worst.month}`)).toBeVisible();
+  await expect(page.getByText(`Худший месяц ${monthName(worst.month)}`)).toBeVisible();
   await expect(page.locator(`[data-month="${worst.month}"]`)).toContainText(`потеря: ${formatRub(worst.loss)}`);
 });
