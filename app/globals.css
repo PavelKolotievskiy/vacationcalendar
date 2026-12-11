@@ -2,13 +2,32 @@
 
 :root {
   color-scheme: light;
-  --background: #ffffff;
+  --background: #f8f9fd;
   --foreground: #171717;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+}
+
+/* Палитра календаря взята с макета «Производственный календарь РФ» (issue #45). */
+@theme {
+  --color-navy: #1f3358;
+  --color-navy-band: #18305c;
+  --color-gold: #f0c75e;
+  --color-cal-border: #dbe0e6;
+  --color-cal-cell: #f8f9fd;
+  --color-head: #e8edf3;
+  --color-head-weekend: #d4dce9;
+  --color-weekend: #dfe6f0;
+  --color-holiday: #f8d5db;
+  --color-holiday-ink: #9b2c2c;
+  --color-holiday-line: #d98a99;
+  --color-shortened: #fdf0c8;
+  --color-shortened-line: #e0c98a;
+  --color-muted: #5b6b82;
+  --color-vacation-ink: #1e3a8a;
 }
 
 body {

@@ -96,18 +96,21 @@ export function ExportPanel({
     pdf.save(salaryValue ? `vacations-${grid.year}-with-sums.pdf` : `vacations-${grid.year}.pdf`);
   }
 
+  const buttonClass =
+    "rounded-md border border-cal-border bg-white px-3 py-1.5 text-sm text-navy transition-colors hover:border-vacation-ink hover:bg-cal-cell";
+
   return (
     <div className="mt-4 flex flex-wrap gap-2">
-      <a className="border px-3 py-1" href={`/api/export/list?year=${grid.year}`} download>
+      <a className={buttonClass} href={`/api/export/list?year=${grid.year}`} download>
         Скачать список дней
       </a>
-      <a className="border px-3 py-1" href={`/api/export/csv?year=${grid.year}`} download>
+      <a className={buttonClass} href={`/api/export/csv?year=${grid.year}`} download>
         Скачать CSV
       </a>
-      <button type="button" className="border px-3 py-1" onClick={downloadJpeg}>
+      <button type="button" className={buttonClass} onClick={downloadJpeg}>
         Скачать JPEG
       </button>
-      <button type="button" className="border px-3 py-1" onClick={downloadPdf}>
+      <button type="button" className={buttonClass} onClick={downloadPdf}>
         {salaryValue ? "Скачать PDF с суммами" : "Скачать PDF без сумм"}
       </button>
     </div>

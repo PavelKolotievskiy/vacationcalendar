@@ -1,23 +1,23 @@
 "use client";
 
-import { mondayFirstOffset, WEEKDAYS, type DayKind, type YearGrid } from "@/lib/year-grid";
-import { weekdaySlot } from "@/lib/export-image";
+import { mondayFirstOffset, WEEKDAYS, type DayKind, type GridDay, type YearGrid } from "@/lib/year-grid";
 import { monthName } from "@/lib/month-names";
 import type { Period } from "./types";
 
 const kindClass: Record<DayKind, string> = {
-  working: "border-neutral-300 bg-white text-neutral-900",
-  weekend: "border-neutral-200 bg-[#dfe6f0] text-neutral-500",
-  holiday: "border-[#e0a3af] bg-[#f8d5db] font-semibold text-neutral-900",
-  transferredDayOff: "border-[#e0a3af] bg-[#f8d5db] text-neutral-900",
+  working: "border-cal-border bg-cal-cell text-navy",
+  weekend: "border-cal-border bg-weekend text-navy",
+  holiday: "border-cal-border bg-holiday text-holiday-ink",
+  transferredDayOff: "border-cal-border bg-holiday text-holiday-ink",
 };
 
-const shortenedClass = "border-[#e0c98a] bg-[#fdf0c8] text-neutral-900";
+const shortenedClass = "border-shortened-line bg-shortened text-navy";
 
+// Штриховка = отпуск: каждая ячейка обведена тёмно-синим, как на макете.
 const periodClass =
-  "border-blue-700 bg-[repeating-linear-gradient(45deg,#bfdbfe_0,#bfdbfe_4px,#93c5fd_4px,#93c5fd_8px)] text-neutral-900";
+  "border-2 border-vacation-ink bg-[repeating-linear-gradient(45deg,#dce9fb_0,#dce9fb_4px,#93b6e8_4px,#93b6e8_8px)] font-semibold text-vacation-ink";
 
-const selectedClass = "border-blue-400 bg-blue-100 text-neutral-900";
+const selectedClass = "border-cal-border bg-[#dbeafe] text-navy";
 
 const kindLabel: Record<DayKind, string> = {
   working: "",
@@ -41,13 +41,27 @@ export function YearTabs({
         <button
           key={candidate.year}
           type="button"
-          className={`border px-3 py-1 ${candidate.year === activeYear ? "bg-neutral-900 text-white" : ""}`}
+          className={`rounded-md border px-3 py-1 text-sm font-medium transition-colors ${
+            candidate.year === activeYear
+              ? "border-white bg-white text-navy-band"
+              : "border-white/40 text-white hover:border-white/70 hover:bg-white/10"
+          }`}
           onClick={() => onSelectYear(candidate.year)}
         >
           {candidate.year}
         </button>
       ))}
     </div>
+  );
+}
+
+/** Шесть недель по семь ячеек: месяцы в ряду получаются одной высоты, как на макете. */
+function monthWeeks(month: { days: GridDay[] }) {
+  const offset = mondayFirstOffset(month.days[0].date);
+  const slots = new Map<number, GridDay>();
+  month.days.forEach((day, index) => slots.set(offset + index, day));
+  return Array.from({ length: 6 }, (_, row) =>
+    Array.from({ length: 7 }, (_, column) => ({ column, day: slots.get(row * 7 + column) })),
   );
 }
 
@@ -71,78 +85,104 @@ export function MonthsGrid({
   const periodAt = (date: string) => periods.find((period) => date >= period.start && date <= period.end);
 
   return (
-    <div className="mt-4 grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3" role="grid" aria-label={`Календарь ${grid.year} года`}>
-      {grid.months.map((month) => {
-        const offset = mondayFirstOffset(month.days[0].date);
-        return (
-          <div key={month.month} data-month-block={month.month}>
-            <h3 className="flex items-baseline justify-between font-medium">
-              <span>{monthName(month.month)}</span>
-              <span className="text-xs text-neutral-500">
-                {`${month.workingDays} раб. / ${month.days.length - month.workingDays} вых.`}
-              </span>
-            </h3>
-            <div className="mt-1 grid grid-cols-7 gap-1">
-              {WEEKDAYS.map((weekday, index) => (
-                <span
-                  key={`${month.month}-weekday-${weekday}`}
-                  className={`p-1 text-center text-xs ${index >= 5 ? "text-neutral-400" : "text-neutral-500"}`}
-                >
-                  {weekday}
-                </span>
-              ))}
-              {Array.from({ length: offset }, (_, index) => (
-                <span key={`${month.month}-offset-${index}`} aria-hidden="true" className="p-1" />
-              ))}
-              {month.days.map((day, dayIndex) => {
-                const period = periodAt(day.date);
-                const selected =
-                  selectionStart !== null &&
-                  selectionEnd !== null &&
-                  day.date >= selectionStart &&
-                  day.date <= selectionEnd;
-                const isEdge = period && (day.date === period.start || day.date === period.end);
-                const look = period
-                  ? periodClass
-                  : selected
-                    ? selectedClass
-                    : day.shortened
-                      ? shortenedClass
-                      : kindClass[day.kind];
-                return (
-                  <span
-                    key={day.date}
-                    data-day={day.date}
-                    data-kind={day.kind}
-                    data-shortened={day.shortened ? "true" : undefined}
-                    data-period={period?.id}
-                    data-selected={selected ? "true" : undefined}
-                    data-column={weekdaySlot(month.days[0].date, dayIndex).column + 1}
-                    role="gridcell"
-                    tabIndex={focusedDate === day.date ? 0 : -1}
-                    aria-selected={Boolean(period) || selected}
-                    aria-label={`${monthName(month.month)}, ${day.dayOfMonth}${kindLabel[day.kind]}${
-                      day.shortened ? ", сокращённый на час" : ""
+    <div className="grid grid-cols-1 items-start gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+      {grid.months.map((month) => (
+        <div key={month.month} data-month-block={month.month} className="border-t border-cal-border pt-2.5">
+          <h3 className="flex items-baseline justify-between gap-2">
+            <span className="text-lg font-bold text-navy">{monthName(month.month)}</span>
+            <span className="text-right text-xs text-muted">
+              {`${month.workingDays} раб. / ${month.days.length - month.workingDays} вых.`}
+            </span>
+          </h3>
+          <table
+            role="grid"
+            aria-label={`${monthName(month.month)} ${grid.year} года`}
+            className="mt-1.5 w-full table-fixed border-collapse text-center"
+          >
+            <thead>
+              <tr>
+                {WEEKDAYS.map((weekday, index) => (
+                  <th
+                    key={`${month.month}-weekday-${weekday}`}
+                    scope="col"
+                    className={`h-6 border border-cal-border text-xs font-medium leading-none ${
+                      index >= 5 ? "bg-head-weekend text-[#3f506b]" : "bg-head text-[#33425c]"
                     }`}
-                    onPointerDown={(event) => onBeginDrag(day.date, event)}
-                    onFocus={() => onFocusDay(day.date)}
-                    className={`relative touch-none border p-1 text-right text-sm ${look}`}
                   >
-                    {isEdge ? (
-                      <span
-                        data-resize={day.date === period.start ? "start" : "end"}
-                        className="absolute left-0 top-0 h-full w-1 cursor-col-resize"
-                      />
-                    ) : null}
-                    {day.dayOfMonth}
-                    {day.shortened ? <span aria-hidden="true">*</span> : null}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
+                    {weekday}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {monthWeeks(month).map((week, row) => (
+                <tr key={`${month.month}-week-${row}`}>
+                  {week.map(({ column, day }) => {
+                    if (!day) {
+                      return (
+                        <td
+                          key={`${month.month}-empty-${row}-${column}`}
+                          aria-hidden="true"
+                          className={`h-[34px] border border-cal-border ${column >= 5 ? "bg-weekend" : "bg-cal-cell"}`}
+                        />
+                      );
+                    }
+
+                    const period = periodAt(day.date);
+                    const selected =
+                      selectionStart !== null &&
+                      selectionEnd !== null &&
+                      day.date >= selectionStart &&
+                      day.date <= selectionEnd;
+                    const look = period
+                      ? periodClass
+                      : selected
+                        ? selectedClass
+                        : day.shortened
+                          ? shortenedClass
+                          : kindClass[day.kind];
+                    return (
+                      <td
+                        key={day.date}
+                        data-day={day.date}
+                        data-kind={day.kind}
+                        data-shortened={day.shortened ? "true" : undefined}
+                        data-period={period?.id}
+                        data-selected={selected ? "true" : undefined}
+                        data-column={column + 1}
+                        role="gridcell"
+                        tabIndex={focusedDate === day.date ? 0 : -1}
+                        aria-selected={Boolean(period) || selected}
+                        aria-label={`${monthName(month.month)}, ${day.dayOfMonth}${kindLabel[day.kind]}${
+                          day.shortened ? ", сокращённый на час" : ""
+                        }`}
+                        onPointerDown={(event) => onBeginDrag(day.date, event)}
+                        onFocus={() => onFocusDay(day.date)}
+                        className={`relative h-[34px] cursor-pointer touch-none border p-0 align-middle text-[15px] leading-none focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vacation-ink ${look}`}
+                      >
+                        {period && day.date === period.start ? (
+                          <span
+                            data-resize="start"
+                            className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize"
+                          />
+                        ) : null}
+                        {period && day.date === period.end ? (
+                          <span
+                            data-resize="end"
+                            className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize"
+                          />
+                        ) : null}
+                        {day.dayOfMonth}
+                        {day.shortened ? <span aria-hidden="true">*</span> : null}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
     </div>
   );
 }

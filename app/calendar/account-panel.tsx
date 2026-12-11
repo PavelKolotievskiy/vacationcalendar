@@ -15,12 +15,12 @@ export function AccountPanel() {
   }
 
   return (
-    <section className="mt-4 border border-red-200 p-3">
-      <h2 className="font-medium text-red-700">Удаление аккаунта</h2>
-      <p className="mt-1 text-sm text-neutral-600">Удалит Пользователя, профиль, Периоды отпуска и сессии. Отменить нельзя.</p>
+    <section className="mt-4 rounded-lg border border-red-200 bg-white p-4 text-sm shadow-[0_1px_2px_rgba(16,24,40,0.05)]">
+      <h2 className="text-[15px] font-semibold text-red-700">Удаление аккаунта</h2>
+      <p className="mt-1 text-muted">Удалит Пользователя, профиль, Периоды отпуска и сессии. Отменить нельзя.</p>
       <button
         type="button"
-        className="mt-2 border border-red-400 bg-red-50 px-3 py-1 text-red-700"
+        className="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-1.5 text-red-700 transition-colors hover:border-red-400 hover:bg-red-100"
         onClick={deleteAccount}
       >
         Удалить аккаунт
